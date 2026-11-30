@@ -5,7 +5,14 @@ on:
     branches: [main]
   pull_request:
   # Botão "Run workflow" na aba Actions: roda tudo, inclusive a imagem Docker, para o branch escolhido.
+  # Com "publicar_imagem" marcado, a imagem que passou nos testes vai para o Docker Hub.
+  # Precisa de: secrets DOCKERHUB_USERNAME e DOCKERHUB_TOKEN, e variável DOCKERHUB_IMAGE (usuario/vision-omie-integration).
   workflow_dispatch:
+    inputs:
+      publicar_imagem:
+        description: Publicar a imagem no Docker Hub (tag = commit de 7 caracteres; no main também latest)
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -167,6 +174,28 @@ jobs:
           docker compose -f docker/compose.yaml --profile app logs app > app.log
           grep -q "Desligando: esperando rotinas e requisições em andamento" app.log
           grep -q "Aplicação encerrada" app.log
+      # Só depois de todas as verificações acima: a imagem publicada é a mesma que passou nos testes.
+      - name: Publica a imagem no Docker Hub
+        if: github.event_name == 'workflow_dispatch' && inputs.publicar_imagem
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+        run: |
+          set -euo pipefail
+          test -n "$IMAGE" || { echo "::error::Defina a variável DOCKERHUB_IMAGE (usuario/vision-omie-integration)."; exit 1; }
+          test -n "$DOCKERHUB_USERNAME" && test -n "$DOCKERHUB_TOKEN" || { echo "::error::Defina os secrets DOCKERHUB_USERNAME e DOCKERHUB_TOKEN."; exit 1; }
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          TAG=$(echo "$GITHUB_SHA" | cut -c1-7)
+          docker tag vision-omie-integration:local "$IMAGE:$TAG"
+          docker push "$IMAGE:$TAG"
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            docker tag vision-omie-integration:local "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          fi
+          docker logout
+          echo "Publicada: $IMAGE:$TAG (branch $GITHUB_REF_NAME)"
+
       - name: Logs dos contêineres
         if: failure()
         run: |
