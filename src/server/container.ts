@@ -26,6 +26,7 @@ import { AlertService } from "@/server/modules/alerts/application/alert-service"
 import { HealthWatchdog } from "@/server/modules/alerts/application/health-watchdog";
 import { SlackWebhookChannel } from "@/server/infrastructure/slack/slack-webhook-channel";
 import { DrizzleAuditRepository } from "@/server/modules/audit/infrastructure/drizzle-audit-repository";
+import { DiscoverVisionStatuses } from "@/server/modules/integration/application/use-cases/discover-vision-statuses";
 import { ImportVisionOrders, RunReconcileJob, RunSyncJob } from "@/server/modules/integration/application/use-cases/jobs";
 import { AcknowledgeVisionUpdate, RetryOrder, RetryOrders, SetOrderIgnored } from "@/server/modules/integration/application/use-cases/order-actions";
 import { PreviewOrderMapping } from "@/server/modules/integration/application/use-cases/preview-order-mapping";
@@ -162,6 +163,7 @@ export async function buildContainer(overrides: ContainerOverrides = {}) {
   const syncJob = new RunSyncJob({ ...jobDeps, collect, process: processOrder });
   const reconcileJob = new RunReconcileJob({ ...jobDeps, reconcile: reconcileOrder });
   const importOrders = new ImportVisionOrders({ ...jobDeps, collect, process: processOrder });
+  const discoverStatuses = new DiscoverVisionStatuses({ vision, clock, timeZone });
   const maintenance = new PurgeOldRecords({ logs, runs, webhooks: webhookEvents, audit, sessions: auth, settings: settingsRepo, lock: jobLock, clock, logger, instanceId });
   const watchdog = new HealthWatchdog({ webhooks: webhookEvents, runs, settings: settingsRepo, checkpoints, notifier: alerts, clock, timeZone });
   const scheduler = new IntegrationScheduler({ settings: settingsRepo, sync: syncJob, reconcile: reconcileJob, maintenance, webhookSweep: sweepWebhooks, watchdog, logger, timeZone });
@@ -196,7 +198,7 @@ export async function buildContainer(overrides: ContainerOverrides = {}) {
     webhookQueue,
     webhookEvents,
     startWebhookWorker,
-    useCases: { collect, processOrder, reconcileOrder, retryOrder, retryOrders, setIgnored, acknowledgeUpdate, preview, receiveWebhook, processWebhook, retryWebhooks, sweepWebhooks, syncJob, reconcileJob, importOrders, maintenance, watchdog },
+    useCases: { collect, processOrder, reconcileOrder, retryOrder, retryOrders, setIgnored, acknowledgeUpdate, preview, receiveWebhook, processWebhook, retryWebhooks, sweepWebhooks, syncJob, reconcileJob, importOrders, discoverStatuses, maintenance, watchdog },
     scheduler,
   };
 }

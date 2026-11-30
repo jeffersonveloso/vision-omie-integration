@@ -139,6 +139,38 @@ describe("MappingEngine", () => {
     expect(result.header["frete.quantidade_volumes"]).toBe("3");
   });
 
+  it("impostos: ISS e retenções da OS e tributos do item do pedido de venda saem aninhados no item", () => {
+    const os = [
+      rule({ documentType: "SERVICE_ORDER", targetField: "InformacoesAdicionais.cCodCateg", constantValue: "1.01.02" }),
+      rule({ documentType: "SERVICE_ORDER", targetField: "InformacoesAdicionais.nCodCC", constantValue: "123" }),
+      rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].nAliqISS", constantValue: "2,5", transforms: ["NUMBER"] }),
+      rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].cRetemISS", constantValue: "S" }),
+      rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].impostos.nAliqPIS", constantValue: "0.65", transforms: ["NUMBER"] }),
+      rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].impostos.cRetemPIS", constantValue: "N" }),
+    ];
+    const osResult = engine.map("SERVICE_ORDER", visionOrder, ctx("SERVICE_ORDER", os));
+    expect(osResult.items[0]).toMatchObject({ nAliqISS: 2.5, cRetemISS: "S", "impostos.nAliqPIS": 0.65, "impostos.cRetemPIS": "N" });
+    expect(osResult.issues.filter((i) => i.severity === "error")).toEqual([]);
+
+    const pv = [
+      rule({ documentType: "SALES_ORDER", targetField: "informacoes_adicionais.codigo_categoria", constantValue: "1.01.01" }),
+      rule({ documentType: "SALES_ORDER", targetField: "informacoes_adicionais.codigo_conta_corrente", constantValue: "123" }),
+      rule({ documentType: "SALES_ORDER", targetField: "det[].imposto.icms.perc_icms", constantValue: "18", transforms: ["NUMBER"] }),
+      rule({ documentType: "SALES_ORDER", targetField: "det[].imposto.pis_padrao.cod_sit_trib_pis", constantValue: "01" }),
+    ];
+    const pvResult = engine.map("SALES_ORDER", visionOrder, ctx("SALES_ORDER", pv));
+    expect(pvResult.items[0]).toMatchObject({ "imposto.icms.perc_icms": 18, "imposto.pis_padrao.cod_sit_trib_pis": "01" });
+    expect(pvResult.issues.filter((i) => i.severity === "error")).toEqual([]);
+  });
+
+  it("sem regra de imposto nada de imposto é enviado (vale o cenário/cadastro do Omie)", () => {
+    const result = engine.map("SERVICE_ORDER", visionOrder, ctx("SERVICE_ORDER", [
+      rule({ documentType: "SERVICE_ORDER", targetField: "InformacoesAdicionais.cCodCateg", constantValue: "1.01.02" }),
+      rule({ documentType: "SERVICE_ORDER", targetField: "InformacoesAdicionais.nCodCC", constantValue: "123" }),
+    ]));
+    expect(Object.keys(result.items[0]).filter((k) => /Aliq|Retem|impostos/.test(k))).toEqual([]);
+  });
+
   it("valor inválido para campo inteiro é erro", () => {
     const rules = [rule({ documentType: "SALES_ORDER", targetField: "informacoes_adicionais.codigo_conta_corrente", constantValue: "abc" })];
     const result = engine.map("SALES_ORDER", visionOrder, ctx("SALES_ORDER", rules));

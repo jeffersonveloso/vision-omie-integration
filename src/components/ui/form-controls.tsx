@@ -17,7 +17,8 @@ export function Textarea({ className, ...props }: React.ComponentProps<"textarea
 }
 
 export function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
-  return <select data-slot="select" className={cn(fieldBase, "h-9 pr-8", className)} {...props} />;
+  // min-w-0/max-w-full/truncate: sem isso uma opção muito longa alarga o select e empurra o layout.
+  return <select data-slot="select" className={cn(fieldBase, "h-9 min-w-0 max-w-full truncate pr-8", className)} {...props} />;
 }
 
 export function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>) {
@@ -58,7 +59,8 @@ export function Switch({ className, ...props }: React.ComponentProps<typeof Swit
 
 export function Field({ label, htmlFor, hint, error, children, className }: { label: string; htmlFor?: string; hint?: React.ReactNode; error?: string | null; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("grid content-start gap-1.5", className)}>
+    // Coluna única minmax(0,1fr): o conteúdo do campo (select, combobox) nunca alarga a coluna além do espaço disponível.
+    <div className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5", className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error ? <p className="text-[13px] text-error">{error}</p> : hint ? <p className="text-[13px] text-muted-foreground">{hint}</p> : null}

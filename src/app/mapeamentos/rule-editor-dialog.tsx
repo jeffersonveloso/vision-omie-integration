@@ -132,7 +132,7 @@ export function RuleEditorDialog({ open, onOpenChange, documentType, rule, accou
               Esta regra vale para <span className="font-semibold text-foreground">{accountId ? accountName : "todas as contas"}</span>.
             </DialogDescription>
           </DialogHeader>
-          <DialogBody className="grid gap-5">
+          <DialogBody className="grid grid-cols-[minmax(0,1fr)] content-start gap-5 overflow-x-hidden">
             {custom ? (
               <Field label="Campo no Omie" htmlFor="target" error={errors.targetField} hint={prefix ? `Caminho no payload do Omie. Para campos dos itens, comece com ${prefix} (ex.: ${prefix}inf_adic.peso_bruto).` : "Caminho no payload do Omie, ex.: inscricao_suframa."}>
                 <Input id="target" value={targetField} onChange={(e) => setTargetField(e.target.value.trim())} className="font-mono" placeholder={documentType === "SALES_ORDER" ? "frete.quantidade_volumes" : documentType === "SERVICE_ORDER" ? "InformacoesAdicionais.cCodObra" : "inscricao_suframa"} />

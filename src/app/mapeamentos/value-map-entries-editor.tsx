@@ -110,7 +110,7 @@ export function ValueMapEntriesEditor({ map, accountId, accountName, compact = f
   const ids = `vm-${map.key}${compact ? "-rule" : ""}`;
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className={cn("grid items-end gap-3 border-b border-border bg-background/50 md:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto]", compact ? "rounded-t-control px-3 py-3" : "px-5 py-4")}>
         <Field label="Valor no Vision" htmlFor={`${ids}-vision`}>
           <Input id={`${ids}-vision`} value={draft.visionValue} onChange={(e) => setDraft((d) => ({ ...d, visionValue: e.target.value }))} onKeyDown={submitOnEnter} placeholder={map.key === "produtos" ? "123" : ""} className="font-mono" />
@@ -164,7 +164,7 @@ export function ValueMapEntriesEditor({ map, accountId, accountName, compact = f
               {visible.map((entry) => (
                 <tr key={entry.id} className="border-t border-border">
                   <td className="px-3 py-2"><Mono>{entry.visionValue}</Mono></td>
-                  <td className="px-3 py-2">
+                  <td className="max-w-[26rem] px-3 py-2 break-words">
                     <span>{entry.omieLabel ?? <Mono>{entry.omieValue}</Mono>}</span>
                     {entry.omieLabel ? <Mono className="ml-2 text-[12px] text-muted-foreground">{entry.omieValue}</Mono> : null}
                   </td>

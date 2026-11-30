@@ -46,7 +46,7 @@ Exemplos completos (com os dados do cliente trocados): `src/server/infrastructur
 |---|---|---|
 | `dataInicial` | `aaaa-mm-dd` | início da janela incremental |
 | `dataFinal` | `aaaa-mm-dd` | hoje (fuso `APP_TIMEZONE`) |
-| `codigoStatus` | inteiro, opcional | uma chamada por situação elegível (Configurações › Coleta) |
+| `codigoStatus` | inteiro, opcional | uma chamada por situação escolhida em Configurações › Coleta; sem situação escolhida a chamada vai sem o parâmetro |
 | `pagina` | inteiro | 1, 2, 3… |
 | `linhas` | inteiro | tamanho da página (padrão 50, ajustável em Configurações › Coleta) |
 

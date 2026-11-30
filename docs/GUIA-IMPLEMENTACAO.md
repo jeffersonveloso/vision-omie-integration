@@ -347,10 +347,19 @@ JSON em PascalCase, datas sem fuso, envelope com `TotalPaginas`, serviço identi
    mensagens sem chave. Confira com uma rejeição real de homologação.
 9. **Baixas** — lidas de `financas/mf › ListarMovimentos` filtrando `nCodOS` (pedido de venda ou OS).
    Confirme baixas parciais e estornos.
-10. **Situações elegíveis** — defina quais `codigoStatus` do Vision podem ser integrados. O exemplo real
+10. **Situações elegíveis** — defina quais `codigoStatus` do Vision podem ser integrados em
+    *Configurações › Coleta e envio › Situações do Vision que a coleta busca*. A tela lista as situações já lidas,
+    "Procurar situações no Vision" varre os últimos 30 dias e, ao digitar um código, confere no Vision o nome e quantos
+    pedidos existem nele. Em produção escolha a situação dos pedidos prontos para integrar (por exemplo, a de
+    pendentes): com a lista vazia a coleta não filtra e pede todos os pedidos atualizados ao Vision. O exemplo real
     veio com `2 — CONCLUÍDO / FATURADO`: confirme se pedidos já faturados por outro caminho devem ficar de fora
     e a partir de que data a integração deve começar, para não reenviar o histórico.
-11. **Categoria e conta corrente** são obrigatórias no Omie e não existem no pedido do Vision: configure
+11. **Impostos** — a tela de mapeamento tem o grupo *Impostos* na OS (ISS, PIS, COFINS, CSLL, IRRF, INSS: alíquota e
+    retenção, mais tributação e código de serviço) e no pedido de venda (CFOP, NCM, ICMS, PIS, COFINS e IPI do item).
+    Nenhum vem preenchido: sem regra o Omie calcula pelo cenário de impostos e pelo cadastro do serviço/produto.
+    Os nomes de ISS/PIS/COFINS/CSLL/IRRF da OS seguem a documentação do Omie; os de ICMS/PIS/COFINS/IPI do pedido de
+    venda devem ser conferidos na primeira homologação (um nome errado faz o Omie recusar o pedido).
+12. **Categoria e conta corrente** são obrigatórias no Omie e não existem no pedido do Vision: configure
     antes de ligar a coleta (o Painel e a tela de regras avisam).
 
 ---

@@ -146,6 +146,8 @@ export const OMIE_CATALOG = {
     { codigo_produto: 4422421, codigo: "PRD-123", descricao: "Coletor de resíduos 20L", valor_unitario: 150 },
     { codigo_produto: 4422456, codigo: "PRD-456", descricao: "Kit descarte perfurocortante", valor_unitario: 99.9 },
     { codigo_produto: 4422999, codigo: "PRD-999", descricao: "Saco infectante 100L", valor_unitario: 75 },
+    // Descrição enorme, como acontece nos cadastros reais: a tela de mapeamento não pode quebrar com ela.
+    { codigo_produto: 4422888, codigo: "PRD-888", descricao: "Caixa coletora rígida para descarte de materiais perfurocortantes e resíduos infectantes do grupo A e E, capacidade 13 litros, com alça e tampa com trava, conforme NBR 13853 e RDC 222 da ANVISA, embalagem com 50 unidades", valor_unitario: 1290 },
   ],
   servicos: [
     { nCodServ: 8800077, cCodigo: "SRV-77", cDescricao: "Coleta de resíduos de saúde", cCodLC116: "7.09" },

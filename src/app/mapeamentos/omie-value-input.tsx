@@ -38,7 +38,7 @@ export function OmieValueInput({ id, value, onChange, fieldEntity, entityLabels,
   const canBrowse = list.length > 0;
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <div role="radiogroup" aria-label="Como informar o valor" className="inline-flex w-fit rounded-control border border-border bg-surface-sunken p-0.5 text-[13px]">
         {(
           [

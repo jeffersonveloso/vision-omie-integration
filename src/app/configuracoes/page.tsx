@@ -14,6 +14,7 @@ import { LINE_TOTAL_POLICY_LABELS, type LineTotalPolicy } from "@/server/modules
 import type { IntegrationSettings } from "@/server/modules/settings/domain/integration-settings";
 import { CollectionWindow } from "./collection-window";
 import { PaymentTermsPanel } from "./payment-terms-panel";
+import { VisionStatusPicker } from "./vision-status-picker";
 
 interface SettingsResponse {
   settings: IntegrationSettings;
@@ -120,9 +121,6 @@ function SettingsForm({ initial, data }: { initial: IntegrationSettings; data: S
             <Field label="Pedidos por página" htmlFor="page-size" error={err("sync.pageSize")}>
               <Input id="page-size" type="number" min={1} value={s.sync.pageSize} onChange={(e) => patch("sync", { pageSize: Number(e.target.value) })} />
             </Field>
-            <Field label="Situações elegíveis no Vision" htmlFor="statuses" error={err("sync.eligibleStatusCodes")} hint="Códigos separados por vírgula. Vazio = todas.">
-              <Input id="statuses" defaultValue={s.sync.eligibleStatusCodes.join(", ")} onBlur={(e) => patch("sync", { eligibleStatusCodes: numbers(e.target.value) })} />
-            </Field>
             <Field label="Máximo de pedidos por execução" htmlFor="max-run" error={err("sync.maxOrdersPerRun")}>
               <Input id="max-run" type="number" min={1} value={s.sync.maxOrdersPerRun} onChange={(e) => patch("sync", { maxOrdersPerRun: Number(e.target.value) })} />
             </Field>
@@ -130,6 +128,7 @@ function SettingsForm({ initial, data }: { initial: IntegrationSettings; data: S
               <Input id="concurrency" type="number" min={1} max={4} value={s.sync.concurrency} onChange={(e) => patch("sync", { concurrency: Number(e.target.value) })} />
             </Field>
           </div>
+          <VisionStatusPicker value={s.sync.eligibleStatusCodes} onChange={(eligibleStatusCodes) => patch("sync", { eligibleStatusCodes })} error={err("sync.eligibleStatusCodes")} />
           <CollectionWindow unsavedLookback={s.sync.initialLookbackDays !== initial.sync.initialLookbackDays} />
         </div>
       </Panel>

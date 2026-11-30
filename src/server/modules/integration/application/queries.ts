@@ -92,6 +92,12 @@ export interface PaymentFormSeen {
   withoutParcels: number;
 }
 
+export interface VisionStatusSeen {
+  code: number;
+  description: string | null;
+  orders: number;
+}
+
 export interface OrderQueryService {
   list(filter: OrderListFilter): Promise<{ items: OrderListItem[]; total: number; counts: Record<string, number> }>;
   detail(id: string): Promise<OrderDetail | null>;
@@ -101,4 +107,6 @@ export interface OrderQueryService {
   visionFieldPaths(limit: number): Promise<Array<{ path: string; example: unknown; occurrences: number }>>;
   /** Formas de pagamento encontradas nos pedidos já lidos do Vision (para configurar as condições). */
   paymentFormsSeen(): Promise<PaymentFormSeen[]>;
+  /** Situações do Vision encontradas nos pedidos já lidos (para escolher a situação da coleta). */
+  visionStatusesSeen(): Promise<VisionStatusSeen[]>;
 }

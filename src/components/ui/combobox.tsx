@@ -53,12 +53,14 @@ export function Combobox({ value, onChange, options, placeholder = "Selecione…
           role="combobox"
           aria-expanded={open}
           className={cn(
-            "flex h-9 w-full items-center justify-between gap-2 rounded-control border border-border-strong bg-surface px-3 text-left text-sm disabled:opacity-60",
+            "flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-control border border-border-strong bg-surface px-3 text-left text-sm disabled:opacity-60",
             !value && "text-muted-foreground/80",
             className,
           )}
         >
-          <span className={cn("truncate", mono && value && "font-mono text-[13px]")}>{selected ? selected.label : value || placeholder}</span>
+          <span className={cn("min-w-0 flex-1 truncate", mono && value && "font-mono text-[13px]")} title={selected ? selected.label : value || undefined}>
+            {selected ? selected.label : value || placeholder}
+          </span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
@@ -94,8 +96,8 @@ export function Combobox({ value, onChange, options, placeholder = "Selecione…
                     >
                       <Check className={cn("mt-0.5 size-4 shrink-0 text-primary", option.value === value ? "opacity-100" : "opacity-0")} />
                       <span className="min-w-0 flex-1">
-                        <span className={cn("block truncate", mono && "font-mono text-[13px]", option.inactive && "text-muted-foreground line-through")}>{option.label}</span>
-                        {option.description ? <span className="block truncate text-[12px] text-muted-foreground">{option.description}</span> : null}
+                        <span className={cn("line-clamp-2 break-words", mono && "font-mono text-[13px]", option.inactive && "text-muted-foreground line-through")} title={option.label}>{option.label}</span>
+                        {option.description ? <span className="block truncate text-[12px] text-muted-foreground" title={option.description}>{option.description}</span> : null}
                       </span>
                       {!mono && option.value !== option.label && !option.label.startsWith(option.value) ? <span className="shrink-0 font-mono text-[12px] text-muted-foreground">{option.value}</span> : null}
                     </Command.Item>

@@ -3,7 +3,7 @@ import type { Database } from "@/server/infrastructure/database/client";
 import { integrationLogs, integrationOrders, omieAccounts, omieDocuments, syncRuns } from "@/server/infrastructure/database/schema";
 import { toIsoDate } from "@/server/shared/domain/dates";
 import { collectLeafPaths } from "@/server/modules/mappings/domain/object-path";
-import type { DashboardStats, LogView, OrderDetail, OrderListFilter, OrderListItem, OrderQueryService, PaymentFormSeen } from "../application/queries";
+import type { DashboardStats, LogView, OrderDetail, OrderListFilter, OrderListItem, OrderQueryService, PaymentFormSeen, VisionStatusSeen } from "../application/queries";
 import type { ErrorCategory, IntegrationStep, StoredError } from "../domain/integration-error";
 import { ORDER_STATUSES, type OrderStatus } from "../domain/integration-order";
 import type { DocumentKind, DocumentStatus, FinancialTitle, FiscalInfo, FiscalReturn } from "../domain/omie-document";
@@ -292,5 +292,19 @@ export class DrizzleOrderQueryService implements OrderQueryService {
       .groupBy(code)
       .orderBy(sql`${code}::int`);
     return rows.map((r) => ({ code: Number(r.code), description: r.description ?? null, orders: Number(r.orders), withoutParcels: Number(r.withoutParcels) }));
+  }
+
+  async visionStatusesSeen(): Promise<VisionStatusSeen[]> {
+    const rows = await this.db
+      .select({
+        code: integrationOrders.visionStatusCode,
+        description: sql<string | null>`max(${integrationOrders.visionStatusDescription})`,
+        orders: sql<number>`count(*)::int`,
+      })
+      .from(integrationOrders)
+      .where(isNotNull(integrationOrders.visionStatusCode))
+      .groupBy(integrationOrders.visionStatusCode)
+      .orderBy(integrationOrders.visionStatusCode);
+    return rows.map((r) => ({ code: Number(r.code), description: r.description ?? null, orders: Number(r.orders) }));
   }
 }

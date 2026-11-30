@@ -76,3 +76,51 @@ test("valor fixo e valor se vier vazio: escolher do cadastro do Omie ou digitar 
   await expect(dialog.locator("#default")).toContainText("Venda de produtos");
   await dialog.getByRole("button", { name: "Cancelar" }).click();
 });
+
+test("opção com texto enorme no select não quebra o layout da regra", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/mapeamentos");
+  const row = page.getByRole("listitem").filter({ hasText: "det[].produto.codigo_produto" });
+  await row.getByRole("button", { name: /Editar|Configurar/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Produto" });
+  const lines = dialog.getByRole("region", { name: "Linhas da tabela Produtos" });
+
+  await lines.getByRole("combobox", { name: /no Omie/ }).click();
+  await page.getByPlaceholder("Buscar por código ou descrição").fill("Caixa coletora");
+  await page.getByRole("option", { name: /Caixa coletora rígida/ }).click();
+
+  // Escolhido o produto de descrição longa, nada ultrapassa a janela nem ganha rolagem horizontal.
+  const overflow = await dialog.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const wide = [...el.querySelectorAll<HTMLElement>("*")].filter((n) => n.getBoundingClientRect().right > box.right + 1 && n.closest("[role=listbox], [cmdk-list]") === null);
+    const body = el.querySelector<HTMLElement>(".overflow-y-auto");
+    return { wide: wide.map((n) => n.tagName + "." + n.className).slice(0, 5), bodyScrollsX: body ? body.scrollWidth > body.clientWidth + 1 : false };
+  });
+  expect(overflow).toEqual({ wide: [], bodyScrollsX: false });
+  // O botão Adicionar continua visível ao lado do campo.
+  await expect(lines.getByRole("button", { name: "Adicionar" })).toBeInViewport();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+});
+
+test("situações do Vision: escolher na lista, procurar no Vision e conferir um código digitado", async ({ page }) => {
+  await page.goto("/configuracoes");
+  const panel = page.locator("form").first();
+  await expect(panel.getByText("Nenhuma situação escolhida")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Procurar situações no Vision" }).click();
+  await expect(panel.getByText(/pedido\(s\) em 1 situação/)).toBeVisible();
+  await panel.locator("#vision-status-add").click();
+  await page.getByRole("option", { name: /CONCLUÍDO \/ FATURADO/ }).click();
+  await expect(panel.getByRole("list", { name: "Situações escolhidas" }).getByText("código 2")).toBeVisible();
+
+  // Código digitado que a lista não conhecia: a tela confere no Vision.
+  await panel.locator("#vision-status-add").click();
+  await page.getByPlaceholder("Buscar pelo nome ou digitar o código").fill("77");
+  await page.getByRole("option", { name: /Usar\s*77/ }).click();
+  await expect(panel.getByText("código 77")).toBeVisible();
+  await expect(panel.getByText("· 0 pedido(s) em 30 dias")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Remover situação 77" }).click();
+  await panel.getByRole("button", { name: "Remover situação 2" }).click();
+  await expect(panel.getByText("Nenhuma situação escolhida")).toBeVisible();
+});
