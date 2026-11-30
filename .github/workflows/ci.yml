@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Botão "Run workflow" na aba Actions: roda tudo, inclusive a imagem Docker, para o branch escolhido.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
