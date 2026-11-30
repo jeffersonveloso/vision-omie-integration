@@ -143,23 +143,23 @@ describe("MappingEngine", () => {
     const os = [
       rule({ documentType: "SERVICE_ORDER", targetField: "InformacoesAdicionais.cCodCateg", constantValue: "1.01.02" }),
       rule({ documentType: "SERVICE_ORDER", targetField: "InformacoesAdicionais.nCodCC", constantValue: "123" }),
-      rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].nAliqISS", constantValue: "2,5", transforms: ["NUMBER"] }),
+      rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].impostos.nAliqISS", constantValue: "2,5", transforms: ["NUMBER"] }),
       rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].cRetemISS", constantValue: "S" }),
       rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].impostos.nAliqPIS", constantValue: "0.65", transforms: ["NUMBER"] }),
       rule({ documentType: "SERVICE_ORDER", targetField: "ServicosPrestados[].impostos.cRetemPIS", constantValue: "N" }),
     ];
     const osResult = engine.map("SERVICE_ORDER", visionOrder, ctx("SERVICE_ORDER", os));
-    expect(osResult.items[0]).toMatchObject({ nAliqISS: 2.5, cRetemISS: "S", "impostos.nAliqPIS": 0.65, "impostos.cRetemPIS": "N" });
+    expect(osResult.items[0]).toMatchObject({ "impostos.nAliqISS": 2.5, cRetemISS: "S", "impostos.nAliqPIS": 0.65, "impostos.cRetemPIS": "N" });
     expect(osResult.issues.filter((i) => i.severity === "error")).toEqual([]);
 
     const pv = [
       rule({ documentType: "SALES_ORDER", targetField: "informacoes_adicionais.codigo_categoria", constantValue: "1.01.01" }),
       rule({ documentType: "SALES_ORDER", targetField: "informacoes_adicionais.codigo_conta_corrente", constantValue: "123" }),
-      rule({ documentType: "SALES_ORDER", targetField: "det[].imposto.icms.perc_icms", constantValue: "18", transforms: ["NUMBER"] }),
+      rule({ documentType: "SALES_ORDER", targetField: "det[].imposto.icms.aliq_icms", constantValue: "18", transforms: ["NUMBER"] }),
       rule({ documentType: "SALES_ORDER", targetField: "det[].imposto.pis_padrao.cod_sit_trib_pis", constantValue: "01" }),
     ];
     const pvResult = engine.map("SALES_ORDER", visionOrder, ctx("SALES_ORDER", pv));
-    expect(pvResult.items[0]).toMatchObject({ "imposto.icms.perc_icms": 18, "imposto.pis_padrao.cod_sit_trib_pis": "01" });
+    expect(pvResult.items[0]).toMatchObject({ "imposto.icms.aliq_icms": 18, "imposto.pis_padrao.cod_sit_trib_pis": "01" });
     expect(pvResult.issues.filter((i) => i.severity === "error")).toEqual([]);
   });
 

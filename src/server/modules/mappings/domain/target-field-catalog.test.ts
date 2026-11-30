@@ -17,9 +17,9 @@ describe("catálogo de campos do Omie", () => {
   it("impostos: OS e pedido de venda oferecem os campos no grupo Impostos, sem regra padrão", () => {
     const taxes = (type: "SERVICE_ORDER" | "SALES_ORDER") => catalogFor(type).filter((f) => f.group === "Impostos");
     const os = taxes("SERVICE_ORDER").map((f) => f.key);
-    expect(os).toEqual(expect.arrayContaining(["ServicosPrestados[].nAliqISS", "ServicosPrestados[].cRetemISS", "ServicosPrestados[].impostos.nAliqPIS", "ServicosPrestados[].impostos.cRetemIRRF", "ServicosPrestados[].cTribServ"]));
+    expect(os).toEqual(expect.arrayContaining(["ServicosPrestados[].impostos.nAliqISS", "ServicosPrestados[].cRetemISS", "ServicosPrestados[].impostos.nAliqPIS", "ServicosPrestados[].impostos.cRetemIRRF", "ServicosPrestados[].cTribServ"]));
     const pv = taxes("SALES_ORDER").map((f) => f.key);
-    expect(pv).toEqual(expect.arrayContaining(["det[].produto.cfop", "det[].produto.ncm", "det[].imposto.icms.perc_icms"]));
+    expect(pv).toEqual(expect.arrayContaining(["det[].produto.cfop", "det[].produto.ncm", "det[].imposto.icms.aliq_icms"]));
     // Nenhum imposto é enviado sem o usuário configurar: o Omie calcula pelo cenário de impostos.
     for (const f of [...taxes("SERVICE_ORDER"), ...taxes("SALES_ORDER")]) expect(f.defaultRule, f.key).toBeNull();
   });

@@ -354,11 +354,9 @@ JSON em PascalCase, datas sem fuso, envelope com `TotalPaginas`, serviço identi
     pendentes): com a lista vazia a coleta não filtra e pede todos os pedidos atualizados ao Vision. O exemplo real
     veio com `2 — CONCLUÍDO / FATURADO`: confirme se pedidos já faturados por outro caminho devem ficar de fora
     e a partir de que data a integração deve começar, para não reenviar o histórico.
-11. **Impostos** — a tela de mapeamento tem o grupo *Impostos* na OS (ISS, PIS, COFINS, CSLL, IRRF, INSS: alíquota e
-    retenção, mais tributação e código de serviço) e no pedido de venda (CFOP, NCM, ICMS, PIS, COFINS e IPI do item).
+11. **Impostos** — a tela de mapeamento tem o grupo *Impostos* na OS (ISS, PIS, COFINS, CSLL, IRRF, INSS, dentro de `impostos`, mais tributação e código de serviço no item) e no pedido de venda (CFOP e NCM do produto; CST e alíquota de ICMS, PIS, COFINS e IPI dentro de `imposto`, no item).
     Nenhum vem preenchido: sem regra o Omie calcula pelo cenário de impostos e pelo cadastro do serviço/produto.
-    Os nomes de ISS/PIS/COFINS/CSLL/IRRF da OS seguem a documentação do Omie; os de ICMS/PIS/COFINS/IPI do pedido de
-    venda devem ser conferidos na primeira homologação (um nome errado faz o Omie recusar o pedido).
+    Todos os nomes foram conferidos no catálogo oficial do Omie pelo conector MCP (`omie_descrever_operacao` de `servicos/os:IncluirOS` e `produtos/pedido:IncluirPedido`).
 12. **Categoria e conta corrente** são obrigatórias no Omie e não existem no pedido do Vision: configure
     antes de ligar a coleta (o Painel e a tela de regras avisam).
 
