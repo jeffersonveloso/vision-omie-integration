@@ -4,15 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Botão "Run workflow" na aba Actions: roda tudo, inclusive a imagem Docker, para o branch escolhido.
-  # Com "publicar_imagem" marcado, a imagem que passou nos testes vai para o Docker Hub.
+  # A imagem Docker só é gerada e publicada na branch main: a cada push (merge ou commit) no main, a imagem que passou
+  # nos testes vai para o Docker Hub (tag = commit de 7 caracteres e latest). Pull requests e outros branches não geram imagem.
+  # Botão "Run workflow" na aba Actions, no main: "publicar_imagem" vem marcado e pode ser desmarcado.
   # Precisa de: secrets DOCKERHUB_USERNAME e DOCKERHUB_TOKEN, e variável DOCKERHUB_IMAGE (usuario/vision-omie-integration).
   workflow_dispatch:
     inputs:
       publicar_imagem:
         description: Publicar a imagem no Docker Hub (tag = commit de 7 caracteres; no main também latest)
         type: boolean
-        default: false
+        default: true
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -118,6 +119,8 @@ jobs:
 
   docker:
     name: Imagem Docker (aplicação e worker)
+    # Só no main: pushes e merges no main, e o "Run workflow" quando o branch escolhido é o main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -176,7 +179,7 @@ jobs:
           grep -q "Aplicação encerrada" app.log
       # Só depois de todas as verificações acima: a imagem publicada é a mesma que passou nos testes.
       - name: Publica a imagem no Docker Hub
-        if: github.event_name == 'workflow_dispatch' && inputs.publicar_imagem
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publicar_imagem)
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
