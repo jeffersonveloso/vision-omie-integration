@@ -36,16 +36,28 @@ describe("autorização enviada ao Vision", () => {
     expect(payload.numeroProtocoloAutorizacao).toBe("131260000012345");
   });
 
-  it("sem protocolo do Omie não envia: erro repetível, sem mandar o campo vazio", () => {
+  it("NFS-e com cProtocolo vazio usa o código de verificação no campo do protocolo", () => {
+    const semProtocolo = { ...fiscal, protocol: null, verificationCode: "31405302212628257000171000000000225926129392487672" } as unknown as FiscalSnapshot;
+    const payload = builder.authorization(order, doc, semProtocolo, {}, new Date("2026-12-09T12:00:00Z"));
+    expect(payload.numeroProtocoloAutorizacao).toBe("31405302212628257000171000000000225926129392487672");
+  });
+
+  it("NF-e sem protocolo não envia: erro repetível, sem mandar o campo vazio", () => {
+    const nfe = { kind: "SALES_ORDER", titles: [] } as unknown as OmieDocument;
     const semProtocolo = { ...fiscal, protocol: null } as unknown as FiscalSnapshot;
     let erro: unknown = null;
     try {
-      builder.authorization(order, doc, semProtocolo, {}, new Date("2026-12-09T12:00:00Z"));
+      builder.authorization(order, nfe, semProtocolo, {}, new Date("2026-12-09T12:00:00Z"));
     } catch (error) {
       erro = error;
     }
     expect(erro).toBeInstanceOf(IntegrationError);
     expect((erro as IntegrationError).code).toBe("PROTOCOLO_AUTORIZACAO_AUSENTE");
     expect((erro as IntegrationError).retryable).toBe(true);
+  });
+
+  it("NFS-e sem protocolo nem código de verificação não envia", () => {
+    const semNada = { ...fiscal, protocol: null, verificationCode: null } as unknown as FiscalSnapshot;
+    expect(() => builder.authorization(order, doc, semNada, {}, new Date("2026-12-09T12:00:00Z"))).toThrow(IntegrationError);
   });
 });

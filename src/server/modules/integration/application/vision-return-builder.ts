@@ -40,8 +40,11 @@ export class VisionReturnBuilder {
     attachments: { pdfBase64?: string; xmlBase64?: string },
     now: Date,
   ): VisionAuthorizationPayload {
-    // O Vision exige o protocolo. Sem ele não envia: a próxima tentativa busca o protocolo no Omie de novo.
-    if (!fiscal.protocol) {
+    // O Vision exige o protocolo. Na NFS-e, o cProtocolo do Omie é só o protocolo do lote enviado à prefeitura
+    // e pode vir vazio com a nota autorizada: nesse caso usa o código de verificação da NFS-e.
+    // Na NF-e o protocolo vem sempre com a autorização; sem ele não envia, e a próxima tentativa busca de novo.
+    const protocolo = fiscal.protocol || (doc.kind === "SERVICE_ORDER" ? fiscal.verificationCode : null);
+    if (!protocolo) {
       throw new IntegrationError({
         category: "OMIE_BUSINESS",
         code: "PROTOCOLO_AUTORIZACAO_AUSENTE",
@@ -55,7 +58,7 @@ export class VisionReturnBuilder {
     const payload = order.visionPayload ?? {};
     return {
       codigoPedido: order.visionOrderCode,
-      numeroProtocoloAutorizacao: fiscal.protocol,
+      numeroProtocoloAutorizacao: protocolo,
       numeroNotaFiscal: fiscal.invoiceNumber ?? "",
       numeroRPS: fiscal.rpsNumber ?? "",
       especieNotaFiscal: k.especie,
