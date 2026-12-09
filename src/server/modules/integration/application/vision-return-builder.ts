@@ -1,5 +1,6 @@
 import { parseFlexibleDate } from "@/server/shared/domain/dates";
 import type { IntegrationSettings } from "@/server/modules/settings/domain/integration-settings";
+import { IntegrationError } from "../domain/integration-error";
 import type { IntegrationOrder } from "../domain/integration-order";
 import type { FinancialPayment, FinancialTitle, FiscalSnapshot, OmieDocument } from "../domain/omie-document";
 import type {
@@ -39,11 +40,22 @@ export class VisionReturnBuilder {
     attachments: { pdfBase64?: string; xmlBase64?: string },
     now: Date,
   ): VisionAuthorizationPayload {
+    // O Vision exige o protocolo. Sem ele não envia: a próxima tentativa busca o protocolo no Omie de novo.
+    if (!fiscal.protocol) {
+      throw new IntegrationError({
+        category: "OMIE_BUSINESS",
+        code: "PROTOCOLO_AUTORIZACAO_AUSENTE",
+        message: `O Omie ainda não informou o protocolo de autorização da nota ${fiscal.invoiceNumber ?? ""}.`,
+        hint: "O Vision exige o protocolo (numeroProtocoloAutorizacao). A integração tenta de novo; se persistir, confira a situação da nota no Omie.",
+        retryable: true,
+        step: "RETURN_FISCAL",
+      });
+    }
     const k = kindConventions(doc, this.conventions);
     const payload = order.visionPayload ?? {};
     return {
       codigoPedido: order.visionOrderCode,
-      numeroProtocoloAutorizacao: fiscal.protocol ?? "",
+      numeroProtocoloAutorizacao: fiscal.protocol,
       numeroNotaFiscal: fiscal.invoiceNumber ?? "",
       numeroRPS: fiscal.rpsNumber ?? "",
       especieNotaFiscal: k.especie,
