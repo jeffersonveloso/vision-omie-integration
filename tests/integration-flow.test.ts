@@ -260,5 +260,7 @@ describe("Fluxo de integração Vision ↔ Omie", () => {
     expect(preview.documents.map((d) => d.type)).toEqual(["CUSTOMER", "SALES_ORDER", "SERVICE_ORDER"]);
     const os = preview.documents.find((d) => d.type === "SERVICE_ORDER")!;
     expect((os.payload.InformacoesAdicionais as Record<string, unknown>).cCidPrestServ).toBe("PEDRO LEOPOLDO (MG)");
+    // Email.cEnviarPara recebe, por padrão, o e-mail do cliente que veio no pedido do Vision (fixture: "financeiro@cliente.com.br").
+    expect((os.payload.Email as Record<string, unknown>).cEnviarPara).toBe("financeiro@cliente.com.br");
   });
 });

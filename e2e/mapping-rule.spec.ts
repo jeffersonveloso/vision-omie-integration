@@ -124,3 +124,22 @@ test("situações do Vision: escolher na lista, procurar no Vision e conferir um
   await panel.getByRole("button", { name: "Remover situação 2" }).click();
   await expect(panel.getByText("Nenhuma situação escolhida")).toBeVisible();
 });
+
+test("situação escolhida em Configurações é salva e aparece ao reabrir a tela", async ({ page }) => {
+  await page.goto("/configuracoes");
+  const panel = page.locator("form").first();
+  await panel.locator("#vision-status-add").click();
+  await page.getByRole("option", { name: /CONCLUÍDO \/ FATURADO/ }).click();
+  await expect(panel.getByRole("list", { name: "Situações escolhidas" }).getByText("código 2")).toBeVisible();
+
+  await page.getByRole("button", { name: "Salvar configurações" }).click();
+  await expect(page.getByText("Configurações salvas")).toBeVisible();
+
+  await page.goto("/configuracoes");
+  await expect(page.locator("form").first().getByRole("list", { name: "Situações escolhidas" }).getByText("código 2")).toBeVisible();
+
+  // Volta ao estado anterior para não afetar os testes seguintes.
+  await page.locator("form").first().getByRole("button", { name: "Remover situação 2" }).click();
+  await page.getByRole("button", { name: "Salvar configurações" }).click();
+  await expect(page.getByText("Configurações salvas")).toBeVisible();
+});

@@ -225,6 +225,15 @@ describe("API HTTP", () => {
     expect(alerts.sent.at(-1)!.lines[0]).toContain("ana@ecolife.com.br");
   });
 
+  it("situações do Vision escolhidas para a coleta são gravadas e voltam na leitura seguinte", async () => {
+    const current = (await call(settingsRoute, "GET", "/api/settings")).body.settings;
+    const comSituacoes = { ...current, sync: { ...current.sync, eligibleStatusCodes: [1, 2] } };
+    expect((await call(settingsRoute, "PUT", "/api/settings", { headers: ANA, body: comSituacoes })).status).toBe(200);
+    expect((await call(settingsRoute, "GET", "/api/settings")).body.settings.sync.eligibleStatusCodes).toEqual([1, 2]);
+    // Volta ao estado anterior para não afetar os testes seguintes.
+    await call(settingsRoute, "PUT", "/api/settings", { headers: ANA, body: current });
+  });
+
   it("sincronizar agora: execução auditada e um alerta por execução com os pedidos que entraram em erro", async () => {
     const before = alerts.sent.length;
     const run = await call(runRoute, "POST", "/api/sync/run", { headers: ANA, body: { job: "SYNC" } });
