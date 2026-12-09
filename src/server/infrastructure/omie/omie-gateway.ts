@@ -273,7 +273,8 @@ export class OmieGatewayAdapter implements OmieGateway {
   /** Série configurada na NFS-e da empresa no Omie (ConsultarParametrosNFSe.cSerie). Falha de leitura = sem série. */
   private async nfseRpsSeries(): Promise<string | null> {
     try {
-      const res = await this.client.call<Obj>("servicos/nfseparametros", "ConsultarParametrosNFSe", {});
+      // A Omie exige pelo menos uma tag nesta chamada; cReservado vazio não filtra nada.
+      const res = await this.client.call<Obj>("servicos/nfseparametros", "ConsultarParametrosNFSe", { cReservado: "" });
       return str(res.cSerie);
     } catch {
       return null;

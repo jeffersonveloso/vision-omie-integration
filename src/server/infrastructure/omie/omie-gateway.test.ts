@@ -49,6 +49,19 @@ describe("Omie: situação da NFS-e (StatusOS)", () => {
     expect(await gw.getServiceOrderFiscal(1)).toMatchObject({ state: "AUTHORIZED", invoiceNumber: "55", rpsNumber: "12", verificationCode: "AB12", pdfUrl: "https://nfse" });
   });
 
+  it("série vem de ConsultarParametrosNFSe, enviada com a tag exigida pela Omie", async () => {
+    const paramsSeen: Record<string, unknown>[] = [];
+    const { gw } = gateway((call, param) => {
+      if (call === "ConsultarParametrosNFSe") {
+        paramsSeen.push(param);
+        return { body: { cSerie: "1", cPadrao: "SefinNacNFSe" } };
+      }
+      return { body: { cEtapa: "60", dDtFat: "21/10/2026", cHrFat: "11:00:00", ListaRpsNfse: [{ nNfse: "55", nRps: "12", cCodVerif: "AB12" }] } };
+    });
+    expect(await gw.getServiceOrderFiscal(1)).toMatchObject({ state: "AUTHORIZED", invoiceNumber: "55", series: "1" });
+    expect(paramsSeen).toEqual([{ cReservado: "" }]);
+  });
+
   it("cancelada, com data do cancelamento", async () => {
     const { gw } = gateway(() => ({ body: { cCancelada: "S", dDtCanc: "22/10/2026", cHrCanc: "08:00:00", ListaRpsNfse: [{ nNfse: "55" }] } }));
     expect(await gw.getServiceOrderFiscal(1)).toMatchObject({ state: "CANCELLED", cancelledAt: "2026-10-22T08:00:00" });

@@ -164,7 +164,9 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
         return [200, { nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number, cEtapa: doc.state === "PENDING" ? "50" : "60", cCancelada: "N", cFaturada: doc.state === "AUTHORIZED" ? "S" : "N", dDtFat: doc.state === "AUTHORIZED" ? today() : "", cHrFat: "11:00:00", ListaRpsNfse: rps }];
       }
       // Parâmetros da NFS-e da empresa: a série (cSerie) não vem na consulta da nota, só aqui.
+      // Como na Omie real, a chamada sem nenhuma tag é recusada.
       case "ConsultarParametrosNFSe":
+        if (Object.keys(p).length === 0) return [500, fault("Ocorreu um erro na consulta de parametros")];
         return [200, { cConfigurada: "S", cAmbiente: "H", cSerie: "1", cPadrao: "SefinNacNFSe" }];
       case "ListarMovimentos": {
         const doc = app.documents.find((d) => d.id === Number(p.nCodOS));
