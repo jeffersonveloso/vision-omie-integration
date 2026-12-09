@@ -264,6 +264,23 @@ export class OmieGatewayAdapter implements OmieGateway {
   }
 
   async getServiceOrderFiscal(omieId: number): Promise<FiscalSnapshot> {
+    const fiscal = await this.readServiceOrderFiscal(omieId);
+    // A consulta da nota não traz a série: ela fica nos parâmetros da NFS-e da empresa (cSerie).
+    if (fiscal.state === "AUTHORIZED" && !fiscal.series) return { ...fiscal, series: await this.nfseRpsSeries() };
+    return fiscal;
+  }
+
+  /** Série configurada na NFS-e da empresa no Omie (ConsultarParametrosNFSe.cSerie). Falha de leitura = sem série. */
+  private async nfseRpsSeries(): Promise<string | null> {
+    try {
+      const res = await this.client.call<Obj>("servicos/nfseparametros", "ConsultarParametrosNFSe", {});
+      return str(res.cSerie);
+    } catch {
+      return null;
+    }
+  }
+
+  private async readServiceOrderFiscal(omieId: number): Promise<FiscalSnapshot> {
     const res = await this.client.call<Obj>("servicos/os", "StatusOS", { nCodOS: omieId, lPdfDest: true, lMsg: true }).catch(unwrap);
     const list = arr(res.ListaRpsNfse);
     const issued = [...list].reverse().find((x) => (str(x.nNfse) ?? "0") !== "0");

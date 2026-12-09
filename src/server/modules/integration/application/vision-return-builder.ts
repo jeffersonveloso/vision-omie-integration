@@ -54,6 +54,19 @@ export class VisionReturnBuilder {
         step: "RETURN_FISCAL",
       });
     }
+    // O Vision exige a série. O Omie nem sempre informa (a NFS-e costuma vir sem série): nesse caso usa a
+    // convenção configurada em Configurações › Retorno. Sem série nenhuma, não envia.
+    const serie = fiscal.series || (doc.kind === "SERVICE_ORDER" ? this.conventions.serieNotaFiscalServico : "") || "";
+    if (!serie) {
+      throw new IntegrationError({
+        category: "VALIDATION",
+        code: "SERIE_NOTA_AUSENTE",
+        message: `A série da nota ${fiscal.invoiceNumber ?? ""} não foi informada. O Omie não devolveu a série e a convenção está vazia.`,
+        hint: "Informe a série da NFS-e em Configurações › Retorno (Série da NFS-e). A integração tenta de novo depois disso, ou use Reenviar agora.",
+        retryable: true,
+        step: "RETURN_FISCAL",
+      });
+    }
     const k = kindConventions(doc, this.conventions);
     const payload = order.visionPayload ?? {};
     return {
@@ -63,7 +76,7 @@ export class VisionReturnBuilder {
       numeroRPS: fiscal.rpsNumber ?? "",
       especieNotaFiscal: k.especie,
       modeloNotaFiscal: k.modelo,
-      serieNotaFiscal: fiscal.series ?? "",
+      serieNotaFiscal: serie,
       chaveAcesso: fiscal.accessKey ?? fiscal.verificationCode ?? "",
       tipo: k.tipo,
       dataAutorizacao: isoOrNull(fiscal.authorizedAt) ?? now.toISOString(),

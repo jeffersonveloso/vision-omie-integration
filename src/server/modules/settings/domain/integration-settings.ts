@@ -114,6 +114,8 @@ export interface IntegrationSettings {
     especieServico: string;
     modeloProduto: string;
     modeloServico: string;
+    /** Série da NFS-e enviada ao Vision quando o Omie não informa a série. Vazio = não envia (o Vision recusa). */
+    serieNotaFiscalServico: string;
     /** Valor enviado em `parcelas[].origemParcela` (enum 0|1|2 do Swagger; confirmar com o Vision). */
     origemParcela: number;
     /** Conta corrente do Vision usada nas baixas quando não houver de-para. */
@@ -187,6 +189,7 @@ export const DEFAULT_SETTINGS: IntegrationSettings = {
     especieServico: "NFS-e",
     modeloProduto: "55",
     modeloServico: "",
+    serieNotaFiscalServico: "",
     origemParcela: 1,
     defaultCodigoContaCorrente: null,
     contaCorrenteMapKey: "conta-corrente-retorno",
