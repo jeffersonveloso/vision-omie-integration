@@ -4,7 +4,7 @@ import { IntegrationError } from "../domain/integration-error";
 import type { FiscalSnapshot, OmieDocument } from "../domain/omie-document";
 import { VisionReturnBuilder } from "./vision-return-builder";
 
-const conventions = {
+const conventionsBase = {
   codigoIntegracao: "ECO",
   tipoProduto: "P",
   tipoServico: "S",
@@ -14,7 +14,10 @@ const conventions = {
   especieServico: "NFSE",
   modeloProduto: "55",
   modeloServico: "NFS",
-} as never;
+  serieNotaFiscalServico: "1",
+};
+const conventions = conventionsBase as never;
+const semSerieConfigurada = { ...conventionsBase, serieNotaFiscalServico: "" } as never;
 
 const order = { visionOrderCode: 14102, visionPayload: {} } as unknown as IntegrationOrder;
 const doc = { kind: "SERVICE_ORDER", titles: [] } as unknown as OmieDocument;
@@ -53,6 +56,32 @@ describe("autorização enviada ao Vision", () => {
     }
     expect(erro).toBeInstanceOf(IntegrationError);
     expect((erro as IntegrationError).code).toBe("PROTOCOLO_AUTORIZACAO_AUSENTE");
+    expect((erro as IntegrationError).retryable).toBe(true);
+  });
+
+  it("NFS-e sem série do Omie usa a série configurada", () => {
+    const semSerie = { ...fiscal, series: null } as unknown as FiscalSnapshot;
+    const payload = builder.authorization(order, doc, semSerie, {}, new Date("2026-12-09T12:00:00Z"));
+    expect(payload.serieNotaFiscal).toBe("1");
+  });
+
+  it("a série do Omie tem prioridade sobre a configurada", () => {
+    const comSerie = { ...fiscal, series: "A" } as unknown as FiscalSnapshot;
+    const payload = builder.authorization(order, doc, comSerie, {}, new Date("2026-12-09T12:00:00Z"));
+    expect(payload.serieNotaFiscal).toBe("A");
+  });
+
+  it("NFS-e sem série do Omie e sem série configurada não envia: erro repetível SERIE_NOTA_AUSENTE", () => {
+    const semSerie = { ...fiscal, series: null } as unknown as FiscalSnapshot;
+    const semConfig = new VisionReturnBuilder(semSerieConfigurada);
+    let erro: unknown = null;
+    try {
+      semConfig.authorization(order, doc, semSerie, {}, new Date("2026-12-09T12:00:00Z"));
+    } catch (error) {
+      erro = error;
+    }
+    expect(erro).toBeInstanceOf(IntegrationError);
+    expect((erro as IntegrationError).code).toBe("SERIE_NOTA_AUSENTE");
     expect((erro as IntegrationError).retryable).toBe(true);
   });
 

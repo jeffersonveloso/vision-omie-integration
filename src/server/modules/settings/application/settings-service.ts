@@ -86,6 +86,7 @@ export const settingsSchema = z.object({
     especieServico: z.string(),
     modeloProduto: z.string(),
     modeloServico: z.string(),
+    serieNotaFiscalServico: z.string().trim().max(10).default(""),
     origemParcela: z.coerce.number().int(),
     defaultCodigoContaCorrente: z.coerce.number().int().nullable(),
     contaCorrenteMapKey: z.string().trim().min(1),

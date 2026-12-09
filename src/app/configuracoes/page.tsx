@@ -223,6 +223,8 @@ function SettingsForm({ initial, data }: { initial: IntegrationSettings; data: S
             <Field label="Espécie (serviço)" htmlFor="es"><Input id="es" value={s.visionReturn.especieServico} onChange={(e) => patch("visionReturn", { especieServico: e.target.value })} /></Field>
             <Field label="Modelo (produto)" htmlFor="mp"><Input id="mp" value={s.visionReturn.modeloProduto} onChange={(e) => patch("visionReturn", { modeloProduto: e.target.value })} /></Field>
             <Field label="Modelo (serviço)" htmlFor="ms"><Input id="ms" value={s.visionReturn.modeloServico} onChange={(e) => patch("visionReturn", { modeloServico: e.target.value })} /></Field>
+            <Field label="Série da NFS-e" htmlFor="sns" hint="Usada quando o Omie não informa a série. O Vision exige o valor; sem ele a autorização não é enviada.">
+              <Input id="sns" value={s.visionReturn.serieNotaFiscalServico} onChange={(e) => patch("visionReturn", { serieNotaFiscalServico: e.target.value })} /></Field>
             <Field label="Conta corrente padrão nas baixas" htmlFor="cc" hint="Código no Vision, usado sem de-para.">
               <Input id="cc" type="number" value={s.visionReturn.defaultCodigoContaCorrente ?? ""} onChange={(e) => patch("visionReturn", { defaultCodigoContaCorrente: e.target.value === "" ? null : Number(e.target.value) })} />
             </Field>

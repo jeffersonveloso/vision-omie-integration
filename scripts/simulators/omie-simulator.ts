@@ -163,6 +163,9 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
         const rps = doc.state === "AUTHORIZED" ? [{ nLote: 1, cStatusLote: "100", cProtocolo: `PROT${doc.id}`, nRps: String(doc.id), cStatusRps: "100", nNfse: doc.invoiceNumber, cCodVerif: `VER${doc.id}`, cUrlPdfDest: `https://simulador.omie/nfse/${doc.id}.pdf`, xml_distr: `<CompNfse><Nfse><Numero>${doc.invoiceNumber}</Numero></Nfse></CompNfse>`, mensagens: [] }] : [];
         return [200, { nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number, cEtapa: doc.state === "PENDING" ? "50" : "60", cCancelada: "N", cFaturada: doc.state === "AUTHORIZED" ? "S" : "N", dDtFat: doc.state === "AUTHORIZED" ? today() : "", cHrFat: "11:00:00", ListaRpsNfse: rps }];
       }
+      // Parâmetros da NFS-e da empresa: a série (cSerie) não vem na consulta da nota, só aqui.
+      case "ConsultarParametrosNFSe":
+        return [200, { cConfigurada: "S", cAmbiente: "H", cSerie: "1", cPadrao: "SefinNacNFSe" }];
       case "ListarMovimentos": {
         const doc = app.documents.find((d) => d.id === Number(p.nCodOS));
         const movements = (doc?.titles ?? []).flatMap((t) => {
