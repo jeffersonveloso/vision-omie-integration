@@ -143,3 +143,21 @@ test("situação escolhida em Configurações é salva e aparece ao reabrir a te
   await page.getByRole("button", { name: "Salvar configurações" }).click();
   await expect(page.getByText("Configurações salvas")).toBeVisible();
 });
+
+test("campo inválido fora da coleta: o aviso ao salvar mostra o campo e nada é gravado", async ({ page }) => {
+  await page.goto("/configuracoes");
+  await page.locator("summary", { hasText: "Convenções do retorno ao Vision" }).click();
+  const serie = page.locator("#sns");
+  await expect(serie).toBeVisible();
+  const original = await serie.inputValue();
+  // A série aceita até 10 caracteres; 11 é recusado pelo servidor.
+  await serie.fill("ABCDEFGHIJK");
+  await page.getByRole("button", { name: "Salvar configurações" }).click();
+
+  const aviso = page.locator("#erros-ao-salvar");
+  await expect(aviso).toContainText("visionReturn.serieNotaFiscalServico");
+  await expect(aviso).toContainText("Nada foi salvo");
+
+  await page.reload();
+  await expect(page.getByLabel("Série da NFS-e")).toHaveValue(original);
+});

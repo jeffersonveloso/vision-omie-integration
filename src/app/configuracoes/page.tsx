@@ -67,7 +67,8 @@ function SettingsForm({ initial, data }: { initial: IntegrationSettings; data: S
     onError: (e) => {
       if (e instanceof ApiError && Object.keys(e.fieldErrors).length) {
         setErrors(e.fieldErrors);
-        toast.error("Revise os campos destacados");
+        toast.error("Nada foi salvo", { description: "Um ou mais campos estão inválidos. A lista acima do botão Salvar mostra quais." });
+        setTimeout(() => document.getElementById("erros-ao-salvar")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
       } else toast.error("Não foi possível salvar", { description: e.message });
     },
   });
@@ -296,6 +297,19 @@ function SettingsForm({ initial, data }: { initial: IntegrationSettings; data: S
           <dt className="text-muted-foreground">Webhook do Omie</dt><dd>{env.webhookEnabled ? <>ativo em <Mono>/api/webhooks/omie?token=…</Mono></> : "desligado (defina OMIE_WEBHOOK_TOKEN para ativar)"}</dd>
         </dl>
       </Panel>
+
+      {Object.keys(errors).length ? (
+        <div id="erros-ao-salvar" role="alert" className="rounded-control border border-border-strong bg-surface-sunken p-4 text-[13px]">
+          <p className="font-semibold text-error">Nada foi salvo. Corrija estes campos:</p>
+          <ul className="mt-2 grid gap-1">
+            {Object.entries(errors).map(([path, message]) => (
+              <li key={path}>
+                <span className="font-mono text-muted-foreground">{path}</span>: {message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="sticky bottom-0 -mx-4 flex justify-end border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <Button type="submit" size="lg" disabled={save.isPending}>
