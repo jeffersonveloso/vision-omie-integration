@@ -116,6 +116,8 @@ export interface IntegrationSettings {
     modeloServico: string;
     /** Série da NFS-e enviada ao Vision quando o Omie não informa a série. Vazio = não envia (o Vision recusa). */
     serieNotaFiscalServico: string;
+    /** Carteiras de cobrança do Vision cujo retorno exige o PDF do boleto em `parcelas[].pdfBoletoBase64`. */
+    carteirasComBoleto: number[];
     /** Valor enviado em `parcelas[].origemParcela` (enum 0|1|2 do Swagger; confirmar com o Vision). */
     origemParcela: number;
     /** Conta corrente do Vision usada nas baixas quando não houver de-para. */
@@ -190,6 +192,7 @@ export const DEFAULT_SETTINGS: IntegrationSettings = {
     modeloProduto: "55",
     modeloServico: "",
     serieNotaFiscalServico: "",
+    carteirasComBoleto: [12],
     origemParcela: 1,
     defaultCodigoContaCorrente: null,
     contaCorrenteMapKey: "conta-corrente-retorno",

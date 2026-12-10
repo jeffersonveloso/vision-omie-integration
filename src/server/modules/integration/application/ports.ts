@@ -158,6 +158,8 @@ export interface OmieGateway {
   createServiceOrder(payload: Record<string, unknown>): Promise<OmieDocumentRef>;
   getServiceOrderFiscal(omieId: number): Promise<FiscalSnapshot>;
   listFinancialTitles(omieDocumentId: number): Promise<FinancialTitleSnapshot[]>;
+  /** Link de download do boleto já emitido do título; null quando ainda não há boleto. */
+  getTitleBoletoUrl(omieTitleId: number): Promise<string | null>;
   listLookup(entity: LookupEntity): Promise<LookupOption[]>;
   listCompanies(): Promise<OmieCompany[]>;
 }

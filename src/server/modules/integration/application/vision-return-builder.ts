@@ -37,7 +37,7 @@ export class VisionReturnBuilder {
     order: IntegrationOrder,
     doc: OmieDocument,
     fiscal: FiscalSnapshot,
-    attachments: { pdfBase64?: string; xmlBase64?: string },
+    attachments: { pdfBase64?: string; xmlBase64?: string; boletoBase64ByTitle?: ReadonlyMap<number, string> },
     now: Date,
   ): VisionAuthorizationPayload {
     // O Vision exige o protocolo. Na NFS-e, o cProtocolo do Omie é só o protocolo do lote enviado à prefeitura
@@ -82,7 +82,7 @@ export class VisionReturnBuilder {
       dataAutorizacao: isoOrNull(fiscal.authorizedAt) ?? now.toISOString(),
       ...(attachments.pdfBase64 ? { pdfNotaBase64: attachments.pdfBase64 } : {}),
       ...(attachments.xmlBase64 ? { xmlNotaBase64: attachments.xmlBase64 } : {}),
-      parcelas: doc.titles.map((t) => this.parcel(order, t, Number(payload.codigoCarteira ?? 0) || 0)),
+      parcelas: doc.titles.map((t) => this.parcel(order, t, Number(payload.codigoCarteira ?? 0) || 0, attachments.boletoBase64ByTitle?.get(t.omieTitleId))),
       codigoIntegracao: this.conventions.codigoIntegracao,
       tipoNotaFiscal: k.tipoNotaFiscal,
     };
@@ -144,7 +144,7 @@ export class VisionReturnBuilder {
     };
   }
 
-  private parcel(order: IntegrationOrder, t: FinancialTitle, codigoCarteira: number) {
+  private parcel(order: IntegrationOrder, t: FinancialTitle, codigoCarteira: number, boletoBase64?: string) {
     return {
       codigoLancamento: t.omieTitleId,
       dataCadastroLancamento: null,
@@ -156,6 +156,8 @@ export class VisionReturnBuilder {
       valorParcela: t.amount,
       numeroDocumento: t.titleNumber ?? "",
       codigoCarteira,
+      // Só vai o boleto de verdade, emitido no Omie. Sem boleto, o campo não é enviado.
+      ...(boletoBase64 ? { pdfBoletoBase64: boletoBase64 } : {}),
     };
   }
 }

@@ -10,9 +10,22 @@ import { matchTitlesToVisionParcels } from "../../domain/parcel-matching";
 import type { IntegrationLogRepository, IntegrationOrderRepository } from "../../domain/repositories";
 import { snapshotVisionOrder } from "../../domain/vision-order";
 import { ExecutionLog } from "../execution-log";
-import type { DocumentDownloader, OmieGatewayFactory, VisionGateway } from "../ports";
+import type { DocumentDownloader, OmieGateway, OmieGatewayFactory, VisionGateway } from "../ports";
 import { VisionReturnBuilder } from "../vision-return-builder";
 import { isNewError } from "./process-order";
+
+/**
+ * Número das parcelas sem PDF de boleto. Só vale quando a carteira do pedido exige boleto;
+ * sem essa exigência, nenhuma parcela segura o retorno.
+ */
+export function parcelasSemBoleto(
+  titles: ReadonlyArray<{ omieTitleId: number; parcelNumber: number | null }>,
+  boletos: ReadonlyMap<number, string>,
+  exigeBoleto: boolean,
+): number[] {
+  if (!exigeBoleto) return [];
+  return titles.filter((t) => !boletos.has(t.omieTitleId)).map((t) => t.parcelNumber ?? 0);
+}
 
 export type ReconcileOutcome =
   /** `rejection`: motivo, quando a nota passou a ser rejeitada nesta consulta. */
@@ -110,7 +123,7 @@ export class ReconcileOrder {
       }
 
       // 8. Retornos fiscais ao Vision
-      returned += await this.returnFiscal(order, doc, fiscal, builder, settings, log, vision);
+      returned += await this.returnFiscal(order, doc, fiscal, builder, settings, log, vision, gateway);
 
       // Retornos financeiros ao Vision
       if (financial) returned += await this.returnFinancial(order, doc, builder, settings, log, vision);
@@ -126,6 +139,7 @@ export class ReconcileOrder {
     settings: IntegrationSettings,
     log: ExecutionLog,
     vision: VisionGateway,
+    gateway: OmieGateway,
   ): Promise<number> {
     const { clock } = this.deps;
     let count = 0;
@@ -133,7 +147,8 @@ export class ReconcileOrder {
       log.step("RETURN_FISCAL");
       if (pending.kind === "authorization") {
         const attachments = await this.attachments(fiscal, settings, log);
-        await vision.sendInvoiceAuthorization(builder.authorization(order, doc, fiscal, attachments, clock.now()), log.recorder());
+        const boletoBase64ByTitle = await this.boletos(order, doc, settings, gateway, log);
+        await vision.sendInvoiceAuthorization(builder.authorization(order, doc, fiscal, { ...attachments, boletoBase64ByTitle }, clock.now()), log.recorder());
         log.info(`Autorização da nota ${fiscal.invoiceNumber ?? ""} informada ao Vision.`);
       } else if (pending.kind === "rejection") {
         await vision.sendInvoiceRejection(builder.rejection(order, doc), log.recorder());
@@ -215,6 +230,43 @@ export class ReconcileOrder {
       else log.warn("Não foi possível baixar o PDF da nota; o retorno seguiu sem o anexo.");
     }
     return out;
+  }
+
+  /**
+   * PDF do boleto já emitido no Omie, por título. Se a carteira do pedido exige boleto e alguma parcela
+   * ainda não tem o seu, o retorno segura e tenta de novo depois, porque o boleto pode ser emitido depois.
+   */
+  private async boletos(order: IntegrationOrder, doc: OmieDocument, settings: IntegrationSettings, gateway: OmieGateway, log: ExecutionLog): Promise<Map<number, string>> {
+    const carteira = Number(order.visionPayload?.codigoCarteira ?? 0) || 0;
+    const exigeBoleto = settings.visionReturn.carteirasComBoleto.includes(carteira);
+    const boletos = new Map<number, string>();
+    for (const title of doc.titles) {
+      let url: string | null;
+      try {
+        url = await gateway.getTitleBoletoUrl(title.omieTitleId);
+      } catch (error) {
+        if (exigeBoleto) throw error;
+        log.warn(`Não foi possível consultar o boleto do título ${title.omieTitleId}; o retorno seguiu sem ele.`);
+        continue;
+      }
+      if (!url) continue;
+      const pdf = await this.deps.downloader.download(url).catch(() => null);
+      if (pdf) boletos.set(title.omieTitleId, pdf.toString("base64"));
+      else log.warn(`Não foi possível baixar o boleto do título ${title.omieTitleId}.`);
+    }
+    const faltando = parcelasSemBoleto(doc.titles, boletos, exigeBoleto);
+    if (faltando.length > 0) {
+      throw new IntegrationError({
+        category: "OMIE_BUSINESS",
+        code: "BOLETO_AUSENTE",
+        message: `A carteira ${carteira} exige o boleto em PDF, e a parcela ${faltando.join(", ")} ainda não tem boleto disponível no Omie.`,
+        hint: "Emita o boleto no Omie (Contas a receber). A integração tenta de novo sozinha.",
+        retryable: true,
+        step: "RETURN_FISCAL",
+      });
+    }
+    if (boletos.size > 0) log.info(`${boletos.size} boleto(s) em PDF enviado(s) ao Vision.`);
+    return boletos;
   }
 
   /**

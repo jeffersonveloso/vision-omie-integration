@@ -325,6 +325,18 @@ export class OmieGatewayAdapter implements OmieGateway {
     return base;
   }
 
+  async getTitleBoletoUrl(omieTitleId: number): Promise<string | null> {
+    try {
+      const res = await this.client.call<Obj>("financas/contareceberboleto", "ObterBoleto", { nCodTitulo: omieTitleId });
+      if (str(res.cCodStatus) !== "0") return null;
+      return str(res.cLinkBoleto) ?? null;
+    } catch (error) {
+      // Sem boleto emitido, a Omie recusa com falha de negócio. Outras falhas (indisponível, autenticação) seguem para o retry.
+      if (error instanceof OmieCallError && ["BUSINESS", "NOT_FOUND", "EMPTY_LIST"].includes(error.kind)) return null;
+      return unwrap(error);
+    }
+  }
+
   async listFinancialTitles(omieDocumentId: number): Promise<FinancialTitleSnapshot[]> {
     const titles = new Map<number, FinancialTitleSnapshot>();
     for (let page = 1; page <= 10; page++) {

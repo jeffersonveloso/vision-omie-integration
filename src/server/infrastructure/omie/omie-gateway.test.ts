@@ -43,6 +43,15 @@ describe("Omie: situação da NF-e (StatusPedido)", () => {
   });
 });
 
+describe("Omie: boleto do título", () => {
+  it("devolve o link quando o boleto foi emitido e null quando a Omie não tem boleto", async () => {
+    const emitido = gateway(() => ({ body: { cCodStatus: "0", cDesStatus: "Boleto gerado com sucesso!", cLinkBoleto: "https://cdn.exemplo/boleto.pdf" } }));
+    expect(await emitido.gw.getTitleBoletoUrl(10649155938)).toBe("https://cdn.exemplo/boleto.pdf");
+    const semBoleto = gateway(() => ({ status: 500, body: { faultstring: "ERROR: Boleto não gerado para este título.", faultcode: "SOAP-ENV:Client-100" } }));
+    expect(await semBoleto.gw.getTitleBoletoUrl(10649155938)).toBeNull();
+  });
+});
+
 describe("Omie: situação da NFS-e (StatusOS)", () => {
   it("emitida", async () => {
     const { gw } = gateway(() => ({ body: { cEtapa: "60", dDtFat: "21/10/2026", cHrFat: "11:00:00", ListaRpsNfse: [{ nNfse: "55", nRps: "12", cCodVerif: "AB12", cUrlPdfDest: "https://nfse" }] } }));

@@ -168,6 +168,9 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
       case "ConsultarParametrosNFSe":
         if (Object.keys(p).length === 0) return [500, fault("Ocorreu um erro na consulta de parametros")];
         return [200, { cConfigurada: "S", cAmbiente: "H", cSerie: "1", cPadrao: "SefinNacNFSe" }];
+      // Boleto ainda não emitido para o título: a Omie recusa com falha de negócio.
+      case "ObterBoleto":
+        return [500, fault("Boleto não gerado para este título.", "SOAP-ENV:Client-100")];
       case "ListarMovimentos": {
         const doc = app.documents.find((d) => d.id === Number(p.nCodOS));
         const movements = (doc?.titles ?? []).flatMap((t) => {
