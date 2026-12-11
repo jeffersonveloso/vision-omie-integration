@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import lista from "./__fixtures__/busca-atualizados.json";
 import pedido from "./__fixtures__/pedido-servico-sem-financeiro.json";
-import { extractToken, tokenReuseUntil, VisionApiClient } from "./vision-api-client";
+import { extractToken, tokenReuseUntil, VisionApiClient, visionDataFinal } from "./vision-api-client";
 
 /** JWT fictício com as mesmas claims do token da ControllerAPI (unique_name, role, nbf, exp, iat). */
 function jwt(iat: number, lifetimeSeconds = 7200): string {
@@ -96,6 +96,20 @@ describe("VisionApiClient com as respostas reais da ControllerAPI", () => {
     const page = await client.listUpdatedOrders({ dataInicial: "2026-10-01", dataFinal: "2026-10-13", pagina: 1, linhas: 50 });
     expect(page).toMatchObject({ pageSize: 50, totalPages: 3, totalRecords: 146 });
     expect(page.orders.map((o) => o.code)).toEqual([14062]);
+  });
+
+  it("pede dataFinal no dia seguinte, porque o Vision não inclui o último dia do período", async () => {
+    const seen: string[] = [];
+    const spy = (async (input: string | URL | Request) => {
+      seen.push(String(input));
+      return realFetch(input);
+    }) as typeof fetch;
+    const c = new VisionApiClient({ baseUrl: "http://vision.local/ControllerAPI", username: "OMIE", password: "x", timeoutMs: 5000, timeZone: "America/Sao_Paulo" }, spy);
+    await c.listUpdatedOrders({ dataInicial: "2026-12-08", dataFinal: "2026-12-11", pagina: 1, linhas: 50 });
+    const busca = new URL(seen.find((u) => u.includes("/api/pedido/busca/atualizados")) ?? "");
+    expect(busca.searchParams.get("dataInicial")).toBe("2026-12-08");
+    expect(busca.searchParams.get("dataFinal")).toBe("2026-12-12");
+    expect(visionDataFinal("2026-12-31")).toBe("2027-01-01");
   });
 
   it("devolve o pedido completo normalizado", async () => {

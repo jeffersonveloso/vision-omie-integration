@@ -68,7 +68,8 @@ export async function startVisionSimulator(port = 0, credentials = { usuario: "O
       const page = Number(url.searchParams.get("pagina") ?? 1);
       const lines = Number(url.searchParams.get("linhas") ?? 50);
       const filtered = orders
-        .filter((o) => String(o.dataAtualizacao).slice(0, 10) >= from && String(o.dataAtualizacao).slice(0, 10) <= to)
+        // Igual ao Vision real: a data final não entra (o cliente pede o dia seguinte).
+        .filter((o) => String(o.dataAtualizacao).slice(0, 10) >= from && String(o.dataAtualizacao).slice(0, 10) < to)
         .filter((o) => !status || String(o.codigoStatus) === status)
         .sort((a, b) => String(a.dataAtualizacao).localeCompare(String(b.dataAtualizacao)) || Number(a.codigo) - Number(b.codigo));
       // Envelope real: { Pagina, Linhas, TotalRegistros, TotalPaginas, Pedidos: [...] }

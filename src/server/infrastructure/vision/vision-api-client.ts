@@ -10,6 +10,16 @@ import type {
   VisionRejectionPayload,
 } from "@/server/modules/integration/application/ports";
 import { IntegrationError } from "@/server/modules/integration/domain/integration-error";
+
+/**
+ * O Vision trata `dataFinal` como início do dia: pedido atualizado no próprio dia final não aparece.
+ * Por isso a consulta pede o dia seguinte, e no restante do app o fim do período continua inclusivo.
+ */
+export function visionDataFinal(isoDate: string): string {
+  const next = new Date(`${isoDate}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
 import { parseVisionOrderSummary, type VisionOrderPayload, type VisionOrderSummary } from "@/server/modules/integration/domain/vision-order";
 import { describeNetworkError, isAbortOrNetworkError, readBody } from "../http/json-http";
 import { normalizeVisionJson } from "./vision-json";
@@ -220,7 +230,7 @@ export class VisionApiClient implements VisionGateway {
 
   async listUpdatedOrders(query: VisionListQuery, recorder?: CallRecorder): Promise<VisionOrderPage> {
     const raw = await this.request("GET", "/api/pedido/busca/atualizados", {
-      query: { dataInicial: query.dataInicial, dataFinal: query.dataFinal, codigoStatus: query.codigoStatus ?? undefined, pagina: query.pagina, linhas: query.linhas },
+      query: { dataInicial: query.dataInicial, dataFinal: visionDataFinal(query.dataFinal), codigoStatus: query.codigoStatus ?? undefined, pagina: query.pagina, linhas: query.linhas },
       recorder,
       operation: `GET /api/pedido/busca/atualizados (página ${query.pagina})`,
     });
