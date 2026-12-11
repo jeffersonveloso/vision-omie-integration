@@ -17,6 +17,9 @@ export interface BuildContext {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Campos de parcela (ex.: `Parcelas.tipo_documento`) valem para cada parcela da OS, não para o cabeçalho. */
+const PARCEL_PREFIX = "Parcelas.";
+
 /**
  * Divide as parcelas do Vision proporcionalmente quando o pedido gera PV e OS.
  * O ajuste de centavos vai para a última parcela.
@@ -86,7 +89,12 @@ export class OmiePayloadBuilder {
   /** servicos/os › IncluirOS */
   serviceOrder(mapping: MappingResult, ctx: BuildContext): Record<string, unknown> {
     const payload: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(mapping.header)) setPath(payload, key, value);
+    for (const [key, value] of Object.entries(mapping.header)) if (!key.startsWith(PARCEL_PREFIX)) setPath(payload, key, value);
+    const parcelFields = Object.fromEntries(
+      Object.entries(mapping.header)
+        .filter(([key]) => key.startsWith(PARCEL_PREFIX))
+        .map(([key, value]) => [key.slice(PARCEL_PREFIX.length), value]),
+    );
     setPath(payload, "Cabecalho.nCodCli", ctx.customerId);
     setPath(payload, "Cabecalho.cCodIntOS", ctx.integrationCode);
     payload.ServicosPrestados = mapping.items.map((item, index) => {
@@ -105,6 +113,7 @@ export class OmiePayloadBuilder {
         dDtVenc: toBrDateFromAny(p.dueDate, ctx.timeZone) ?? getPath(payload, "Cabecalho.dDtPrevisao"),
         nValor: round2(p.amount),
         nPercentual: perc[i],
+        ...parcelFields,
       }));
       setPath(payload, "Cabecalho.nQtdeParc", ctx.parcels.length);
     } else if (getPath(payload, "Cabecalho.nQtdeParc") === undefined) {
