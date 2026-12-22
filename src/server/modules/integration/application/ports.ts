@@ -149,6 +149,13 @@ export interface OmieCompany {
   inactive: boolean;
 }
 
+export interface ServiceOrderDetails {
+  invoiced: boolean;
+  canceled: boolean;
+  /** Itens da OS no Omie: número de sequência (nSeqItem) e ID do item (nIdItem). */
+  items: Array<{ seq: number; idItem: number | null }>;
+}
+
 export interface OmieGateway {
   upsertCustomer(payload: Record<string, unknown>): Promise<{ customerId: number }>;
   findSalesOrder(integrationCode: string): Promise<OmieDocumentRef | null>;
@@ -156,6 +163,10 @@ export interface OmieGateway {
   getSalesOrderFiscal(omieId: number): Promise<FiscalSnapshot>;
   findServiceOrder(integrationCode: string): Promise<OmieDocumentRef | null>;
   createServiceOrder(payload: Record<string, unknown>): Promise<OmieDocumentRef>;
+  /** Situação da OS no Omie e IDs dos itens (para alterar sem duplicar itens). */
+  getServiceOrderDetails(omieId: number): Promise<ServiceOrderDetails>;
+  /** Altera uma OS já enviada (payload com Cabecalho.nCodOS). Recusada se a OS estiver faturada. */
+  updateServiceOrder(payload: Record<string, unknown>): Promise<OmieDocumentRef>;
   getServiceOrderFiscal(omieId: number): Promise<FiscalSnapshot>;
   listFinancialTitles(omieDocumentId: number): Promise<FinancialTitleSnapshot[]>;
   /** Link de download do boleto já emitido do título; null quando ainda não há boleto. */

@@ -52,6 +52,31 @@ describe("Omie: boleto do título", () => {
   });
 });
 
+describe("Omie: alteração da OS (ConsultarOS / AlterarOS)", () => {
+  it("detalhes: faturada, cancelada e IDs dos itens", async () => {
+    const faturada = gateway(() => ({ body: { InfoCadastro: { cFaturada: "S", cCancelada: "N" }, ServicosPrestados: [{ nSeqItem: 1, nIdItem: 10655823473 }] } }));
+    expect(await faturada.gw.getServiceOrderDetails(10655823472)).toEqual({ invoiced: true, canceled: false, items: [{ seq: 1, idItem: 10655823473 }] });
+    const cancelada = gateway(() => ({ body: { InfoCadastro: { cFaturada: "N", cCancelada: "S" }, ServicosPrestados: [] } }));
+    expect(await cancelada.gw.getServiceOrderDetails(1)).toMatchObject({ invoiced: false, canceled: true, items: [] });
+  });
+
+  it("alteração usa AlterarOS e devolve o código da OS", async () => {
+    const seen: string[] = [];
+    const { gw } = gateway((call) => {
+      seen.push(call);
+      return { body: { nCodOS: 10655823472, cNumOS: "20", cCodStatus: "0", cDescStatus: "Ordem de Serviço alterada com sucesso!" } };
+    });
+    const res = await gw.updateServiceOrder({ Cabecalho: { nCodOS: 10655823472 } });
+    expect(seen).toEqual(["AlterarOS"]);
+    expect(res).toMatchObject({ omieId: 10655823472, number: "20" });
+  });
+
+  it("OS faturada recusada pela Omie vira erro de negócio, não alteração silenciosa", async () => {
+    const { gw } = gateway(() => ({ status: 500, body: { faultstring: "ERROR: Ordem de Serviço faturada não pode ser alterada.", faultcode: "SOAP-ENV:Client-104" } }));
+    await expect(gw.updateServiceOrder({ Cabecalho: { nCodOS: 1 } })).rejects.toThrow();
+  });
+});
+
 describe("Omie: situação da NFS-e (StatusOS)", () => {
   it("emitida", async () => {
     const { gw } = gateway(() => ({ body: { cEtapa: "60", dDtFat: "21/10/2026", cHrFat: "11:00:00", ListaRpsNfse: [{ nNfse: "55", nRps: "12", cCodVerif: "AB12", cUrlPdfDest: "https://nfse" }] } }));

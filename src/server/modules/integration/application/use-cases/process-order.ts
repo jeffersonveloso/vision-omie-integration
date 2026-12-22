@@ -14,6 +14,7 @@ import type { AccountRouter } from "../account-router";
 import type { CustomerSyncService } from "../customer-sync";
 import { ExecutionLog } from "../execution-log";
 import { OmiePayloadBuilder, splitParcels } from "../omie-payload-builder";
+import { planServiceOrderUpdate } from "../service-order-update";
 import { applyPaymentTerms, prepareLines } from "../order-checks";
 import type { OmieGatewayFactory, VisionGateway } from "../ports";
 
@@ -126,14 +127,22 @@ export class ProcessOrder {
     const prefix = settings.documents.integrationCodePrefix;
     order.ensureDocuments(kinds.map((kind) => ({ kind, integrationCode: documentIntegrationCode(prefix, kind, order.visionOrderCode) })), () => ids.next(), clock.now());
     const pending = order.documents.filter((d) => !d.isSent() && kinds.includes(d.kind));
-    if (pending.length === 0) {
-      log.info("Todos os documentos deste pedido já existem no Omie.");
+    // OS já enviada cujo pedido mudou no Vision depois do envio: é alterada no Omie (se não estiver faturada)
+    const toUpdate = order.updatedAfterSync ? order.documents.filter((d) => d.isSent() && d.kind === "SERVICE_ORDER") : [];
+    if (pending.length === 0 && toUpdate.length === 0) {
+      if (order.updatedAfterSync) {
+        order.acknowledgeVisionUpdate(clock.now());
+        log.warn("Pedido alterado no Vision depois do envio, mas não há OS enviada para atualizar. Confira no Omie.");
+      } else {
+        log.info("Todos os documentos deste pedido já existem no Omie.");
+      }
       return;
     }
 
     // 4. Mapeamento (tudo é validado antes de enviar qualquer coisa ao Omie)
     log.step("MAP");
-    const pendingTypes = new Set<string>(pending.map((d) => d.kind));
+    const sendTargets = [...pending, ...toUpdate];
+    const pendingTypes = new Set<string>(sendTargets.map((d) => d.kind));
     const lines = prepareLines(payload, settings.documents.lineTotalMismatch);
     const lineIssues = lines.issues.filter((i) => pendingTypes.has(i.documentType));
     const lineErrors = lineIssues.filter((i) => i.severity === "error");
@@ -154,7 +163,7 @@ export class ProcessOrder {
     const contextFor = await mappingContexts.build({ id: route.account.id, name: route.account.name }, { codigoPedido: String(order.visionOrderCode) });
     const customerMapping = this.engine.map("CUSTOMER", mappingPayload, contextFor("CUSTOMER"));
     const docMappings = new Map<DocumentKind, MappingResult>();
-    for (const doc of pending) docMappings.set(doc.kind, this.engine.map(doc.kind as DocumentType, mappingPayload, contextFor(doc.kind as DocumentType)));
+    for (const doc of sendTargets) docMappings.set(doc.kind, this.engine.map(doc.kind as DocumentType, mappingPayload, contextFor(doc.kind as DocumentType)));
     const issues = [customerMapping, ...docMappings.values()].flatMap((m) => m.issues);
     for (const [kind, mapping] of docMappings) issues.push(...applyPaymentTerms(kind as DocumentType, mapping, snapshot, mappingPayload, settings));
     this.assertMapping(issues, log);
@@ -201,6 +210,39 @@ export class ProcessOrder {
         log.info(`${DOCUMENT_KIND_LABELS[doc.kind]} incluído no Omie: nº ${created.number ?? "-"} (ID ${created.omieId}).`);
       }
       await orders.save(order); // persiste o progresso: um PV enviado nunca é reenviado
+    }
+
+    // 7. OS já enviada: alteração com os dados atuais do Vision. Itens recebem o nIdItem para não duplicar.
+    for (const doc of toUpdate) {
+      log.step("SEND_SERVICE_ORDER");
+      const omieId = doc.omieId!;
+      const buildCtx = {
+        customerId,
+        integrationCode: doc.integrationCode,
+        visionOrderCode: order.visionOrderCode,
+        visionOrder: mappingPayload,
+        parcels: splitParcels(snapshot.parcels, kinds.length > 1 ? (totals.all > 0 ? totals.services / totals.all : 1) : 1),
+        sendInstallments: settings.documents.sendVisionInstallments,
+        timeZone,
+      };
+      const body = this.builder.serviceOrder(docMappings.get(doc.kind)!, buildCtx);
+      const plan = planServiceOrderUpdate(body, omieId, await gateway.getServiceOrderDetails(omieId));
+      if (plan.action === "SKIP") {
+        order.acknowledgeVisionUpdate(clock.now());
+        log.warn(
+          plan.reason === "INVOICED"
+            ? "OS já faturada no Omie: a alteração do Vision não foi enviada. Ajuste no Omie ou cancele e reemita a NFS-e."
+            : "OS cancelada no Omie: a alteração do Vision não foi enviada. Confira no Omie.",
+        );
+        await orders.save(order);
+        continue;
+      }
+      doc.recordRequest(plan.payload, clock.now());
+      const updated = await gateway.updateServiceOrder(plan.payload);
+      doc.markSent(omieId, updated.number ?? doc.omieNumber, updated.response ?? null, clock.now());
+      order.acknowledgeVisionUpdate(clock.now());
+      await orders.save(order);
+      log.info(`OS ${doc.omieNumber ?? omieId} alterada no Omie com os dados atuais do Vision.`);
     }
   }
 

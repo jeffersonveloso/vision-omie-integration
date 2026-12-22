@@ -1,5 +1,5 @@
 import { brDateTimeToIso } from "@/server/shared/domain/dates";
-import type { CallRecorder, OmieCompany, OmieCredentials, OmieDocumentRef, OmieGateway, OmieGatewayFactory } from "@/server/modules/integration/application/ports";
+import type { CallRecorder, OmieCompany, OmieCredentials, OmieDocumentRef, OmieGateway, OmieGatewayFactory, ServiceOrderDetails } from "@/server/modules/integration/application/ports";
 import { IntegrationError } from "@/server/modules/integration/domain/integration-error";
 import type { FinancialTitleSnapshot, FiscalSnapshot } from "@/server/modules/integration/domain/omie-document";
 import type { LookupEntity, LookupOption } from "@/server/modules/mappings/domain/types";
@@ -259,6 +259,29 @@ export class OmieGatewayAdapter implements OmieGateway {
         const existing = code ? await this.findServiceOrder(code) : null;
         if (existing) return existing;
       }
+      return unwrap(error);
+    }
+  }
+
+  async getServiceOrderDetails(omieId: number): Promise<ServiceOrderDetails> {
+    const res = await this.client.call<Obj>("servicos/os", "ConsultarOS", { nCodOS: omieId }, { cache: false }).catch(unwrap);
+    const info = (res.InfoCadastro ?? {}) as Obj;
+    const lines = (res.ServicosPrestados ?? []) as Obj[];
+    return {
+      invoiced: str(info.cFaturada) === "S",
+      canceled: str(info.cCancelada) === "S",
+      items: lines.map((line) => ({ seq: num(line.nSeqItem), idItem: num(line.nIdItem) || null })),
+    };
+  }
+
+  async updateServiceOrder(payload: Record<string, unknown>): Promise<OmieDocumentRef> {
+    const omieId = num((payload.Cabecalho as Obj | undefined)?.nCodOS);
+    try {
+      const res = await this.client.call<Obj>("servicos/os", "AlterarOS", payload);
+      const error = statusError("servicos/os", "AlterarOS", res, "cCodStatus", "cDescStatus");
+      if (error) throw error;
+      return { omieId: num(res.nCodOS) || omieId, number: str(res.cNumOS), response: res };
+    } catch (error) {
       return unwrap(error);
     }
   }

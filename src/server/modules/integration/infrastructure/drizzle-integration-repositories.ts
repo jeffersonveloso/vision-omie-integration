@@ -194,6 +194,8 @@ export class DrizzleIntegrationOrderRepository implements IntegrationOrderReposi
               lt(integrationOrders.attempts, maxAttempts),
               sql`coalesce(${integrationOrders.lastError}->>'step', '') not in (${returnStepsSql})`,
             ),
+            // Pedido enviado que mudou no Vision depois do envio: a OS é alterada no Omie
+            and(eq(integrationOrders.status, "SENT"), eq(integrationOrders.updatedAfterSync, true)),
           ),
         ),
       )

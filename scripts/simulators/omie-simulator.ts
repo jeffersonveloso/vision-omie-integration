@@ -156,6 +156,27 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
               : [];
         return [200, { codigo_pedido: doc.id, codigo_pedido_integracao: doc.integrationCode, numero_pedido: doc.number, etapa: doc.state === "PENDING" ? "50" : "60", cancelada: doc.state === "CANCELLED" ? "S" : "N", faturada: doc.state === "AUTHORIZED" ? "S" : "N", ambiente: "H", ListaNfe: nfe }];
       }
+      case "ConsultarOS": {
+        const doc = app.documents.find((d) => d.kind === "OS" && d.id === Number(p.nCodOS));
+        if (!doc) return [500, fault(`Ordem de Serviço não cadastrada para o Código [${p.nCodOS}] !`, "SOAP-ENV:Client-103")];
+        // Como na Omie real: cada item tem nSeqItem e nIdItem; a alteração usa o nIdItem para não duplicar o item.
+        const lines = ((doc.payload.ServicosPrestados as Obj[] | undefined) ?? []).map((line, i) => ({ ...line, nSeqItem: i + 1, nIdItem: doc.id * 1000 + i + 1 }));
+        return [200, {
+          Cabecalho: { nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number },
+          InformacoesAdicionais: doc.payload.InformacoesAdicionais ?? {},
+          Observacoes: doc.payload.Observacoes ?? {},
+          ServicosPrestados: lines,
+          InfoCadastro: { cFaturada: doc.state === "AUTHORIZED" ? "S" : "N", cCancelada: doc.state === "CANCELLED" ? "S" : "N" },
+        }];
+      }
+      case "AlterarOS": {
+        const header = p.Cabecalho as Obj | undefined;
+        const doc = app.documents.find((d) => d.kind === "OS" && d.id === Number(header?.nCodOS));
+        if (!doc) return [500, fault(`Ordem de Serviço não cadastrada para o Código [${header?.nCodOS}] !`, "SOAP-ENV:Client-103")];
+        if (doc.state === "AUTHORIZED") return [500, fault("Ordem de Serviço faturada não pode ser alterada.", "SOAP-ENV:Client-104")];
+        doc.payload = p;
+        return [200, { nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number, cCodStatus: "0", cDescStatus: "Ordem de Serviço alterada com sucesso!" }];
+      }
       case "StatusOS": {
         const doc = app.documents.find((d) => d.kind === "OS" && (d.id === Number(p.nCodOS) || (p.cCodIntOS && d.integrationCode === p.cCodIntOS)));
         if (!doc) return [500, fault(`Ordem de Serviço não cadastrada para o Código de Integração [${p.cCodIntOS ?? p.nCodOS}] !`, "SOAP-ENV:Client-103")];
