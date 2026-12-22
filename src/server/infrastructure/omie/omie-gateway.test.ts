@@ -54,8 +54,8 @@ describe("Omie: boleto do título", () => {
 
 describe("Omie: alteração da OS (ConsultarOS / AlterarOS)", () => {
   it("detalhes: faturada, cancelada e IDs dos itens", async () => {
-    const faturada = gateway(() => ({ body: { InfoCadastro: { cFaturada: "S", cCancelada: "N" }, ServicosPrestados: [{ nSeqItem: 1, nIdItem: 10655823473 }] } }));
-    expect(await faturada.gw.getServiceOrderDetails(10655823472)).toEqual({ invoiced: true, canceled: false, items: [{ seq: 1, idItem: 10655823473 }] });
+    const faturada = gateway(() => ({ body: { Cabecalho: { cEtapa: "60", dDtPrevisao: "22/12/2026" }, InfoCadastro: { cFaturada: "S", cCancelada: "N" }, ServicosPrestados: [{ nSeqItem: 1, nIdItem: 10655823473, nCodServico: 10577130004 }] } }));
+    expect(await faturada.gw.getServiceOrderDetails(10655823472)).toEqual({ invoiced: true, canceled: false, stage: "60", forecastDate: "22/12/2026", items: [{ seq: 1, idItem: 10655823473, serviceId: 10577130004 }] });
     const cancelada = gateway(() => ({ body: { InfoCadastro: { cFaturada: "N", cCancelada: "S" }, ServicosPrestados: [] } }));
     expect(await cancelada.gw.getServiceOrderDetails(1)).toMatchObject({ invoiced: false, canceled: true, items: [] });
   });

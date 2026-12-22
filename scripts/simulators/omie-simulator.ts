@@ -135,6 +135,7 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
           if (!isPV && !serviceIds.has(id)) return [500, fault(`Serviço não cadastrado para o Código [${id}] !`)];
         }
         const doc: SimDocument = { kind: isPV ? "PV" : "OS", id: ++seq, number: String(seq).padStart(6, "0"), integrationCode: code, payload: p, checks: 0, state: "PENDING", titles: [] };
+        if (!isPV) doc.payload = { ...p, ServicosPrestados: lines.map((line) => ({ ...line, nIdItem: ++seq })) };
         app.documents.push(doc);
         if (dropResponseOnce.has(code)) {
           dropResponseOnce.delete(code);
@@ -159,13 +160,11 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
       case "ConsultarOS": {
         const doc = app.documents.find((d) => d.kind === "OS" && d.id === Number(p.nCodOS));
         if (!doc) return [500, fault(`Ordem de Serviço não cadastrada para o Código [${p.nCodOS}] !`, "SOAP-ENV:Client-103")];
-        // Como na Omie real: cada item tem nSeqItem e nIdItem; a alteração usa o nIdItem para não duplicar o item.
-        const lines = ((doc.payload.ServicosPrestados as Obj[] | undefined) ?? []).map((line, i) => ({ ...line, nSeqItem: i + 1, nIdItem: doc.id * 1000 + i + 1 }));
         return [200, {
-          Cabecalho: { nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number },
+          Cabecalho: { ...(doc.payload.Cabecalho as Obj), nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number },
           InformacoesAdicionais: doc.payload.InformacoesAdicionais ?? {},
           Observacoes: doc.payload.Observacoes ?? {},
-          ServicosPrestados: lines,
+          ServicosPrestados: doc.payload.ServicosPrestados,
           InfoCadastro: { cFaturada: doc.state === "AUTHORIZED" ? "S" : "N", cCancelada: doc.state === "CANCELLED" ? "S" : "N" },
         }];
       }
@@ -174,7 +173,21 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
         const doc = app.documents.find((d) => d.kind === "OS" && d.id === Number(header?.nCodOS));
         if (!doc) return [500, fault(`Ordem de Serviço não cadastrada para o Código [${header?.nCodOS}] !`, "SOAP-ENV:Client-103")];
         if (doc.state === "AUTHORIZED") return [500, fault("Ordem de Serviço faturada não pode ser alterada.", "SOAP-ENV:Client-104")];
-        doc.payload = p;
+        const items = [...(doc.payload.ServicosPrestados as Obj[])];
+        for (const { cAcaoItem: action = "A", ...line } of (p.ServicosPrestados as Obj[] | undefined) ?? []) {
+          if (action === "I") {
+            items.push({ ...line, nIdItem: ++seq });
+            continue;
+          }
+          const index = items.findIndex((item) => item.nIdItem === line.nIdItem);
+          if (index < 0) return [500, fault(`Item não cadastrado para o ID [${line.nIdItem}] !`, "SOAP-ENV:Client-103")];
+          if (action === "E") items.splice(index, 1);
+          else items[index] = { ...items[index], ...line };
+        }
+        // Tag não enviada mantém o valor gravado.
+        const merged: Obj = { ...doc.payload };
+        for (const [key, value] of Object.entries(p)) merged[key] = value && typeof value === "object" && !Array.isArray(value) ? { ...(merged[key] as Obj), ...value } : value;
+        doc.payload = { ...merged, ServicosPrestados: items };
         return [200, { nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number, cCodStatus: "0", cDescStatus: "Ordem de Serviço alterada com sucesso!" }];
       }
       case "StatusOS": {

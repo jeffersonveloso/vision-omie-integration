@@ -20,6 +20,7 @@ const ctx = (): BuildContext => ({
 
 const mapping = (header: Record<string, unknown>): MappingResult => ({
   header: { "Cabecalho.cCodParc": "999", ...header },
+  emptyHeaderKeys: [],
   items: [{ nCodServico: 1, nQtde: 1, nValUnit: 100 }],
   issues: [],
   trace: [],

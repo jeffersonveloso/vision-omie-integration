@@ -128,11 +128,11 @@ export class ProcessOrder {
     order.ensureDocuments(kinds.map((kind) => ({ kind, integrationCode: documentIntegrationCode(prefix, kind, order.visionOrderCode) })), () => ids.next(), clock.now());
     const pending = order.documents.filter((d) => !d.isSent() && kinds.includes(d.kind));
     // OS já enviada cujo pedido mudou no Vision depois do envio: é alterada no Omie (se não estiver faturada)
-    const toUpdate = order.updatedAfterSync ? order.documents.filter((d) => d.isSent() && d.kind === "SERVICE_ORDER") : [];
+    const toUpdate = order.updatedAfterSync ? order.documents.filter((d) => d.isSent() && d.kind === "SERVICE_ORDER" && kinds.includes(d.kind)) : [];
     if (pending.length === 0 && toUpdate.length === 0) {
       if (order.updatedAfterSync) {
         order.acknowledgeVisionUpdate(clock.now());
-        log.warn("Pedido alterado no Vision depois do envio, mas não há OS enviada para atualizar. Confira no Omie.");
+        log.warn("Pedido alterado no Vision depois do envio, mas não há serviços a atualizar em uma OS enviada. Confira os documentos no Omie.");
       } else {
         log.info("Todos os documentos deste pedido já existem no Omie.");
       }
@@ -212,10 +212,14 @@ export class ProcessOrder {
       await orders.save(order); // persiste o progresso: um PV enviado nunca é reenviado
     }
 
-    // 7. OS já enviada: alteração com os dados atuais do Vision. Itens recebem o nIdItem para não duplicar.
+    // 7. OS já enviada: alteração com os dados atuais do Vision. Itens são alterados, incluídos ou excluídos (cAcaoItem).
+    if (toUpdate.length > 0 && order.documents.some((d) => d.isSent() && d.kind === "SALES_ORDER")) {
+      log.warn("O pedido também tem um Pedido de Venda no Omie, que não é alterado automaticamente. Confira se ele precisa de ajuste.");
+    }
     for (const doc of toUpdate) {
       log.step("SEND_SERVICE_ORDER");
       const omieId = doc.omieId!;
+      const mapping = docMappings.get(doc.kind)!;
       const buildCtx = {
         customerId,
         integrationCode: doc.integrationCode,
@@ -225,8 +229,8 @@ export class ProcessOrder {
         sendInstallments: settings.documents.sendVisionInstallments,
         timeZone,
       };
-      const body = this.builder.serviceOrder(docMappings.get(doc.kind)!, buildCtx);
-      const plan = planServiceOrderUpdate(body, omieId, await gateway.getServiceOrderDetails(omieId));
+      const body = this.builder.serviceOrder(mapping, buildCtx);
+      const plan = planServiceOrderUpdate(body, omieId, await gateway.getServiceOrderDetails(omieId), mapping.emptyHeaderKeys);
       if (plan.action === "SKIP") {
         order.acknowledgeVisionUpdate(clock.now());
         log.warn(

@@ -1,55 +1,76 @@
 import { describe, expect, it } from "vitest";
+import type { ServiceOrderDetails } from "./ports";
 import { planServiceOrderUpdate } from "./service-order-update";
 
-const body = {
-  Cabecalho: { cCodIntOS: "VIS-15168-OS", nCodCli: 10605890773 },
-  InformacoesAdicionais: { cDadosAdicNF: "Autorização de Fornecimento/Execução Nº 003968/2026" },
-  ServicosPrestados: [
-    { nSeqItem: 1, nCodServico: 10577130004, nQtde: 159.0079, nValUnit: 6.34 },
-    { nSeqItem: 2, nCodServico: 10577130005, nQtde: 1, nValUnit: 50 },
-  ],
-};
+const A = { nCodServico: 10577130004, nQtde: 159.0079, nValUnit: 6.34 };
+const B = { nCodServico: 10577130005, nQtde: 1, nValUnit: 50 };
+const itemA = { seq: 1, idItem: 101, serviceId: A.nCodServico };
+const itemB = { seq: 2, idItem: 102, serviceId: B.nCodServico };
+
+const body = (...lines: Array<Record<string, unknown>>) => ({
+  Cabecalho: { cCodIntOS: "VIS-15168-OS", nCodCli: 10605890773, cEtapa: "10", dDtPrevisao: "23/12/2026", cCodParc: "T54" },
+  InformacoesAdicionais: { cDadosAdicNF: "Autorização Nº 003968/2026" },
+  Departamentos: [] as unknown[],
+  ServicosPrestados: lines.map((line, i) => ({ ...line, nSeqItem: i + 1 })),
+});
+const details = (over: Partial<ServiceOrderDetails> = {}): ServiceOrderDetails => ({ invoiced: false, canceled: false, stage: "20", forecastDate: "22/12/2026", items: [itemA, itemB], ...over });
+
+function payloadOf(b: Record<string, unknown>, d: ServiceOrderDetails) {
+  const plan = planServiceOrderUpdate(b, 999, d);
+  if (plan.action !== "UPDATE") throw new Error("esperava UPDATE");
+  return plan.payload;
+}
 
 describe("planServiceOrderUpdate", () => {
-  it("usa o nCodOS da OS e o nIdItem de cada item (pelo nSeqItem), sem duplicar itens", () => {
-    const plan = planServiceOrderUpdate(body, 10655823472, {
-      invoiced: false,
-      canceled: false,
-      items: [
-        { seq: 1, idItem: 10655823473 },
-        { seq: 2, idItem: 10655823474 },
-      ],
-    });
-    expect(plan.action).toBe("UPDATE");
-    if (plan.action !== "UPDATE") return;
-    expect(plan.payload.Cabecalho).toEqual({ cCodIntOS: "VIS-15168-OS", nCodCli: 10605890773, nCodOS: 10655823472 });
-    expect(plan.payload.ServicosPrestados).toEqual([
-      { nSeqItem: 1, nCodServico: 10577130004, nQtde: 159.0079, nValUnit: 6.34, nIdItem: 10655823473 },
-      { nSeqItem: 2, nCodServico: 10577130005, nQtde: 1, nValUnit: 50, nIdItem: 10655823474 },
+  it("altera os itens existentes com nIdItem e cAcaoItem A", () => {
+    expect(payloadOf(body(A, B), details()).ServicosPrestados).toEqual([
+      { ...A, nSeqItem: 1, nIdItem: 101, cAcaoItem: "A" },
+      { ...B, nSeqItem: 2, nIdItem: 102, cAcaoItem: "A" },
     ]);
-    expect(plan.payload.InformacoesAdicionais).toEqual(body.InformacoesAdicionais);
   });
 
-  it("item novo, sem correspondente na OS, vai sem nIdItem", () => {
-    const plan = planServiceOrderUpdate(body, 1, { invoiced: false, canceled: false, items: [{ seq: 1, idItem: 100 }] });
+  it("item novo no Vision é incluído (I), sem nIdItem e na próxima sequência livre", () => {
+    expect(payloadOf(body(B, A), details({ items: [itemA] })).ServicosPrestados).toEqual([
+      { ...B, nSeqItem: 2, cAcaoItem: "I" },
+      { ...A, nSeqItem: 1, nIdItem: 101, cAcaoItem: "A" },
+    ]);
+  });
+
+  it("item retirado do pedido é excluído (E) e o que ficou mantém o próprio nIdItem", () => {
+    expect(payloadOf(body(B), details()).ServicosPrestados).toEqual([
+      { ...B, nSeqItem: 2, nIdItem: 102, cAcaoItem: "A" },
+      { nSeqItem: 1, nIdItem: 101, cAcaoItem: "E" },
+    ]);
+  });
+
+  it("o mesmo serviço em duas linhas usa um nIdItem para cada", () => {
+    const items = [itemA, { ...itemA, seq: 2, idItem: 103 }];
+    const lines = payloadOf(body(A, { ...A, nQtde: 5 }), details({ items })).ServicosPrestados as Array<Record<string, unknown>>;
+    expect(lines.map((l) => [l.nIdItem, l.nQtde])).toEqual([[101, 159.0079], [103, 5]]);
+  });
+
+  it("mantém a etapa e a previsão da OS no Omie e leva os demais dados do Vision", () => {
+    const payload = payloadOf(body(A, B), details());
+    expect(payload.Cabecalho).toEqual({ cCodIntOS: "VIS-15168-OS", nCodCli: 10605890773, nCodOS: 999, cEtapa: "20", dDtPrevisao: "22/12/2026", cCodParc: "T54" });
+    expect(payload.InformacoesAdicionais).toEqual({ cDadosAdicNF: "Autorização Nº 003968/2026" });
+  });
+
+  it("observação mapeada que ficou vazia no Vision vai como \"\" para limpar o texto no Omie", () => {
+    const plan = planServiceOrderUpdate({ ...body(A), InformacoesAdicionais: { cNumPedido: "15168" } }, 999, details(), ["InformacoesAdicionais.cDadosAdicNF", "Email.cEnviarPara"]);
     if (plan.action !== "UPDATE") throw new Error("esperava UPDATE");
-    expect(plan.payload.ServicosPrestados).toEqual([
-      { nSeqItem: 1, nCodServico: 10577130004, nQtde: 159.0079, nValUnit: 6.34, nIdItem: 100 },
-      { nSeqItem: 2, nCodServico: 10577130005, nQtde: 1, nValUnit: 50 },
-    ]);
+    expect(plan.payload.InformacoesAdicionais).toEqual({ cNumPedido: "15168", cDadosAdicNF: "" });
+    expect(plan.payload).not.toHaveProperty("Observacoes"); // sem regra: não mexe no que está no Omie
+    expect(plan.payload).not.toHaveProperty("Email"); // só as observações são limpas
   });
 
-  it("OS faturada não é alterada", () => {
-    expect(planServiceOrderUpdate(body, 1, { invoiced: true, canceled: false, items: [] })).toEqual({ action: "SKIP", reason: "INVOICED" });
+  it("só envia Departamentos quando há rateio mapeado", () => {
+    expect(payloadOf(body(A), details())).not.toHaveProperty("Departamentos");
+    const rateio = [{ cCodDepto: "1", nPerc: 100 }];
+    expect(payloadOf({ ...body(A), Departamentos: rateio }, details()).Departamentos).toEqual(rateio);
   });
 
-  it("OS cancelada não é alterada", () => {
-    expect(planServiceOrderUpdate(body, 1, { invoiced: false, canceled: true, items: [] })).toEqual({ action: "SKIP", reason: "CANCELED" });
-  });
-
-  it("não altera o payload original", () => {
-    const copia = structuredClone(body);
-    planServiceOrderUpdate(body, 1, { invoiced: false, canceled: false, items: [{ seq: 1, idItem: 5 }] });
-    expect(body).toEqual(copia);
+  it("OS faturada ou cancelada não é alterada", () => {
+    expect(planServiceOrderUpdate(body(A), 1, details({ invoiced: true }))).toEqual({ action: "SKIP", reason: "INVOICED" });
+    expect(planServiceOrderUpdate(body(A), 1, details({ canceled: true }))).toEqual({ action: "SKIP", reason: "CANCELED" });
   });
 });

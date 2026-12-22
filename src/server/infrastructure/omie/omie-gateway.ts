@@ -266,11 +266,13 @@ export class OmieGatewayAdapter implements OmieGateway {
   async getServiceOrderDetails(omieId: number): Promise<ServiceOrderDetails> {
     const res = await this.client.call<Obj>("servicos/os", "ConsultarOS", { nCodOS: omieId }, { cache: false }).catch(unwrap);
     const info = (res.InfoCadastro ?? {}) as Obj;
-    const lines = (res.ServicosPrestados ?? []) as Obj[];
+    const header = (res.Cabecalho ?? {}) as Obj;
     return {
       invoiced: str(info.cFaturada) === "S",
       canceled: str(info.cCancelada) === "S",
-      items: lines.map((line) => ({ seq: num(line.nSeqItem), idItem: num(line.nIdItem) || null })),
+      stage: str(header.cEtapa),
+      forecastDate: str(header.dDtPrevisao),
+      items: arr(res.ServicosPrestados).map((line) => ({ seq: num(line.nSeqItem), idItem: num(line.nIdItem), serviceId: num(line.nCodServico) })),
     };
   }
 

@@ -152,8 +152,12 @@ export interface OmieCompany {
 export interface ServiceOrderDetails {
   invoiced: boolean;
   canceled: boolean;
-  /** Itens da OS no Omie: número de sequência (nSeqItem) e ID do item (nIdItem). */
-  items: Array<{ seq: number; idItem: number | null }>;
+  /** Etapa atual no Omie (Cabecalho.cEtapa). */
+  stage: string | null;
+  /** Data de previsão atual, dd/mm/aaaa (Cabecalho.dDtPrevisao). */
+  forecastDate: string | null;
+  /** Itens da OS no Omie: sequência (nSeqItem), ID do item (nIdItem) e serviço (nCodServico). */
+  items: Array<{ seq: number; idItem: number; serviceId: number }>;
 }
 
 export interface OmieGateway {

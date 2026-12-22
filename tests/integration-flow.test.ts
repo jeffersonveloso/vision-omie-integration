@@ -121,6 +121,35 @@ describe("Fluxo de integração Vision ↔ Omie", () => {
     expect((sales.payload.cabecalho as Record<string, unknown>).codigo_parcela).toBe("999");
   });
 
+  it("pedido alterado no Vision depois do envio altera a OS no Omie: inclui, exclui e preserva a etapa", async () => {
+    const source = vision.orders.find((o) => o.codigo === 14101)!;
+    const os = omie.apps.get(COMPANIES.matriz.appKey)!.documents.find((d) => d.integrationCode === "VIS-14101-OS")!;
+    const [first] = source.servicos as Array<Record<string, unknown>>;
+    const change = async (data: Record<string, unknown>) => {
+      const updatedAt = new Date(`${String(source.dataAtualizacao).slice(0, 19)}Z`);
+      Object.assign(source, data, { dataAtualizacao: new Date(updatedAt.getTime() + 60_000).toISOString().slice(0, 19) });
+      await app.useCases.syncJob.execute({ trigger: "MANUAL" });
+      const order = await orderByCode(14101);
+      expect(order).toMatchObject({ status: "SENT", updatedAfterSync: false });
+      return os.payload.ServicosPrestados as Array<Record<string, unknown>>;
+    };
+    const originalId = (os.payload.ServicosPrestados as Array<Record<string, unknown>>)[0].nIdItem;
+    (os.payload.Cabecalho as Record<string, unknown>).cEtapa = "20"; // alguém avançou a OS no Omie
+
+    const line = (code: number, price: number) => ({ ...first, codigoMaterial: code, valorUnitario: price, valorTotal: price });
+    const added = await change({ observacao: "AF 003968/2026", servicos: [line(77, 600), line(78, 250)] });
+    expect(added.map((i) => [i.nCodServico, i.nValUnit])).toEqual([[8800077, 600], [8800078, 250]]);
+    expect(added[0].nIdItem).toBe(originalId);
+    expect((os.payload.InformacoesAdicionais as Record<string, unknown>).cDadosAdicNF).toBe("AF 003968/2026");
+    expect((os.payload.Cabecalho as Record<string, unknown>).cEtapa).toBe("20");
+
+    const secondId = added[1].nIdItem;
+    const removed = await change({ observacao: "", servicos: [line(78, 850)] });
+    expect((os.payload.InformacoesAdicionais as Record<string, unknown>).cDadosAdicNF).toBe("");
+    expect(removed.map((i) => [i.nIdItem, i.nCodServico, i.nValUnit])).toEqual([[secondId, 8800078, 850]]);
+    expect(omie.calls.filter((c) => c.call === "AlterarOS")).toHaveLength(2);
+  });
+
   it("a linha do tempo mostra cada etapa e as chamadas externas com request/response", async () => {
     const order = await orderByCode(14103);
     const logs = await app.queries.logs({ orderId: order.id });

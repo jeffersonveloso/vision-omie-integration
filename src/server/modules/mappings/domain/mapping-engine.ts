@@ -32,6 +32,8 @@ export interface MappingContext {
 export interface MappingResult {
   /** Chave = caminho Omie de cabeçalho. Só contém valores não vazios. */
   header: Record<string, unknown>;
+  /** Campos de cabeçalho com regra ativa cuja origem veio vazia (diferente de campo sem regra ou com erro). */
+  emptyHeaderKeys: string[];
   /** Uma entrada por item; chaves relativas ao item (sem `det[].`). */
   items: Array<Record<string, unknown>>;
   issues: MappingIssue[];
@@ -53,7 +55,7 @@ const isEmpty = (v: unknown) => v === undefined || v === null || (typeof v === "
  */
 export class MappingEngine {
   map(documentType: DocumentType, root: unknown, ctx: MappingContext): MappingResult {
-    const result: MappingResult = { header: {}, items: [], issues: [], trace: [] };
+    const result: MappingResult = { header: {}, emptyHeaderKeys: [], items: [], issues: [], trace: [] };
     const collection = ITEM_COLLECTIONS[documentType];
 
     for (const rule of ctx.rules.filter((r) => r.definition.scope === "header" && !r.definition.system)) {
@@ -63,6 +65,8 @@ export class MappingEngine {
       if (!isEmpty(evaluated.value)) {
         result.header[rule.definition.key] = evaluated.value;
         for (const companion of rule.definition.companions ?? []) result.header[companion.key] = companion.value;
+      } else if (rule.spec && rule.spec.sourceType !== "IGNORE" && evaluated.issues.length === 0) {
+        result.emptyHeaderKeys.push(rule.definition.key);
       }
     }
 
