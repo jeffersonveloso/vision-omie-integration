@@ -158,7 +158,7 @@ export class CollectVisionOrders {
       const orderLog = new ExecutionLog({ orderId: order.id, runId }, clock).step("COLLECT");
       if (change === "UPDATED_AFTER_SYNC") {
         result.updatedAfterSync++;
-        orderLog.warn("Pedido alterado no Vision depois de enviado ao Omie. Confira se o documento no Omie precisa de ajuste manual.", { resumo: summary.raw });
+        orderLog.warn("Pedido alterado no Vision depois de enviado ao Omie. A OS ainda não faturada é alterada no próximo processamento; Pedido de Venda não é alterado.", { resumo: summary.raw });
       } else {
         result.updated++;
         orderLog.info("Pedido atualizado no Vision antes do envio; a próxima tentativa usará os dados novos.");

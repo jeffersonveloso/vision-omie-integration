@@ -22,6 +22,16 @@ interface DetailResponse {
   logs: LogView[];
 }
 
+/** O que acontece com a mudança feita no Vision depois do envio, conforme a situação do pedido. */
+function updateNotice(order: OrderDetail): string {
+  const kinds = order.documents.map((d) => d.kind);
+  if (order.status === "COMPLETED" || order.status === "CANCELLED") return "Os documentos já foram faturados ou cancelados, então a mudança não vai para o Omie. Confira se é preciso algum ajuste.";
+  if (!kinds.includes("SERVICE_ORDER")) return "O Pedido de Venda não é alterado automaticamente. Confira se ele precisa de ajuste no Omie.";
+  const sales = kinds.includes("SALES_ORDER") ? " O Pedido de Venda não é alterado: confira no Omie." : "";
+  if (order.status === "SENT") return `A OS será alterada no Omie na próxima sincronização, se ainda não estiver faturada.${sales}`;
+  return `A mudança ainda não chegou à OS no Omie. Resolva a pendência deste pedido e reenvie.${sales}`;
+}
+
 function ErrorPanel({ order }: { order: OrderDetail }) {
   const error = order.lastErrorFull;
   if (!error) return null;
@@ -231,7 +241,7 @@ export function OrderDetailView({ id }: { id: string }) {
         <Panel className="flex flex-wrap items-center gap-3 border-rejected/40 bg-rejected-soft px-5 py-3">
           <AlertTriangle className="size-5 text-rejected" />
           <p className="min-w-0 flex-1 text-[13px]">
-            <span className="font-bold">O pedido foi alterado no Vision depois de enviado ao Omie.</span> A integração não altera documentos já incluídos; confira se o pedido no Omie precisa de ajuste manual.
+            <span className="font-bold">O pedido foi alterado no Vision depois de enviado ao Omie.</span> {updateNotice(order)}
           </p>
           <Button size="sm" variant="outline" onClick={() => acknowledge.mutate()}>
             Marcar como conferido

@@ -31,7 +31,7 @@ export class RetryOrder {
     await orders.save(order);
 
     const result: RetryResult = { orderId: order.id, ok: true, message: "" };
-    if (order.hasUnsentDocuments() || order.lastErrorScope() === "SEND") {
+    if (order.hasUnsentDocuments() || order.updatedAfterSync || order.lastErrorScope() === "SEND") {
       result.process = await process.execute({ orderId: order.id, runId: null, trigger: "MANUAL", actor: input.actor ?? null });
       if (result.process.status === "FAILED") {
         return { ...result, ok: false, message: result.process.error.message };

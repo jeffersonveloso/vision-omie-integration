@@ -8,7 +8,7 @@ import { OmieGatewayFactoryImpl } from "@/server/infrastructure/omie/omie-gatewa
 import { OmieRateLimiter } from "@/server/infrastructure/omie/omie-rate-limiter";
 import { VisionApiClient } from "@/server/infrastructure/vision/vision-api-client";
 import { HealthWatchdog } from "@/server/modules/alerts/application/health-watchdog";
-import { DrizzleSyncRunRepository } from "@/server/modules/integration/infrastructure/drizzle-integration-repositories";
+import { DrizzleIntegrationOrderRepository, DrizzleSyncRunRepository } from "@/server/modules/integration/infrastructure/drizzle-integration-repositories";
 
 /**
  * Fluxo ponta a ponta contra os simuladores HTTP (mesmo contrato das APIs reais)
@@ -148,6 +148,17 @@ describe("Fluxo de integração Vision ↔ Omie", () => {
     expect((os.payload.InformacoesAdicionais as Record<string, unknown>).cDadosAdicNF).toBe("");
     expect(removed.map((i) => [i.nIdItem, i.nCodServico, i.nValUnit])).toEqual([[secondId, 8800078, 850]]);
     expect(omie.calls.filter((c) => c.call === "AlterarOS")).toHaveLength(2);
+
+    // "Processar agora" na tela também envia a alteração pendente, sem esperar a próxima sincronização.
+    source.observacao = "AF 004000/2026";
+    const orders = new DrizzleIntegrationOrderRepository(app.database.db);
+    const pending = (await orders.findById((await orderByCode(14101)).id))!;
+    pending.refreshSummary({ code: 14101, updatedAt: new Date("2027-01-01T00:00:00Z") } as Parameters<typeof pending.refreshSummary>[0], new Date());
+    await orders.save(pending);
+    expect((await orderByCode(14101)).updatedAfterSync).toBe(true);
+    expect((await app.useCases.retryOrder.execute({ orderId: pending.id })).ok).toBe(true);
+    expect((await orderByCode(14101)).updatedAfterSync).toBe(false);
+    expect((os.payload.InformacoesAdicionais as Record<string, unknown>).cDadosAdicNF).toBe("AF 004000/2026");
   });
 
   it("a linha do tempo mostra cada etapa e as chamadas externas com request/response", async () => {
