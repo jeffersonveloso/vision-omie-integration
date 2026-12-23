@@ -70,7 +70,7 @@ export class ProcessOrder {
       const previousError = order.lastError;
       log.step("FETCH_DETAIL").info(input.trigger === "MANUAL" ? `Reenvio manual iniciado${input.actor ? ` por ${input.actor}` : ""}.` : "Processamento automático iniciado.");
       try {
-        await this.run(order, log);
+        await this.run(order, log, input.trigger);
         order.recordSuccess("SEND", clock.now());
         await orders.save(order);
         return { status: "SENT", orderId: order.id };
@@ -88,7 +88,7 @@ export class ProcessOrder {
     }
   }
 
-  private async run(order: IntegrationOrder, log: ExecutionLog): Promise<void> {
+  private async run(order: IntegrationOrder, log: ExecutionLog, trigger: "SCHEDULE" | "MANUAL"): Promise<void> {
     const { vision, router, omie, mappingContexts, customers, ids, clock, timeZone, orders } = this.deps;
     const settings = await this.deps.settings.get();
 
@@ -128,7 +128,9 @@ export class ProcessOrder {
     order.ensureDocuments(kinds.map((kind) => ({ kind, integrationCode: documentIntegrationCode(prefix, kind, order.visionOrderCode) })), () => ids.next(), clock.now());
     const pending = order.documents.filter((d) => !d.isSent() && kinds.includes(d.kind));
     // OS já enviada cujo pedido mudou no Vision depois do envio: é alterada no Omie (se não estiver faturada)
-    const toUpdate = order.updatedAfterSync ? order.documents.filter((d) => d.isSent() && d.kind === "SERVICE_ORDER" && kinds.includes(d.kind)) : [];
+    // Reenvio manual com tudo já enviado e erro de envio: o que falhou foi a alteração, mesmo que o aviso tenha sido marcado como conferido.
+    const resendUpdate = trigger === "MANUAL" && pending.length === 0 && order.lastErrorScope() === "SEND";
+    const toUpdate = order.updatedAfterSync || resendUpdate ? order.documents.filter((d) => d.isSent() && d.kind === "SERVICE_ORDER" && kinds.includes(d.kind)) : [];
     if (pending.length === 0 && toUpdate.length === 0) {
       if (order.updatedAfterSync) {
         order.acknowledgeVisionUpdate(clock.now());

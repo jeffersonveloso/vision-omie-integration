@@ -146,8 +146,12 @@ export class IntegrationOrder {
   }
 
   attachVisionPayload(payload: VisionOrderPayload, snapshot: VisionOrderSnapshot, now: Date): void {
+    // Mudou no Vision depois da última coleta: sem marcar aqui, a coleta seguinte veria a mesma versão e a mudança se perderia.
+    const known = this.props.visionUpdatedAt;
+    const changedAfterSync = this.hasSentDocuments() && !!known && !!snapshot.updatedAt && snapshot.updatedAt.getTime() !== known.getTime();
     this.props = {
       ...this.props,
+      updatedAfterSync: this.props.updatedAfterSync || changedAfterSync,
       visionPayload: payload,
       visionCompanyCode: snapshot.companyCode ?? this.props.visionCompanyCode,
       visionStatusCode: snapshot.statusCode ?? this.props.visionStatusCode,

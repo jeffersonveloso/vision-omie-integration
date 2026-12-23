@@ -8,6 +8,7 @@ import { OmieGatewayFactoryImpl } from "@/server/infrastructure/omie/omie-gatewa
 import { OmieRateLimiter } from "@/server/infrastructure/omie/omie-rate-limiter";
 import { VisionApiClient } from "@/server/infrastructure/vision/vision-api-client";
 import { HealthWatchdog } from "@/server/modules/alerts/application/health-watchdog";
+import { IntegrationError } from "@/server/modules/integration/domain/integration-error";
 import { DrizzleIntegrationOrderRepository, DrizzleSyncRunRepository } from "@/server/modules/integration/infrastructure/drizzle-integration-repositories";
 
 /**
@@ -159,6 +160,17 @@ describe("Fluxo de integração Vision ↔ Omie", () => {
     expect((await app.useCases.retryOrder.execute({ orderId: pending.id })).ok).toBe(true);
     expect((await orderByCode(14101)).updatedAfterSync).toBe(false);
     expect((os.payload.InformacoesAdicionais as Record<string, unknown>).cDadosAdicNF).toBe("AF 004000/2026");
+
+    // Alteração que falhou e teve o aviso marcado como conferido: "Reenviar agora" altera a OS mesmo assim.
+    source.observacao = "AF 004001/2026";
+    const failed = (await orders.findById(pending.id))!;
+    failed.recordFailure(new IntegrationError({ category: "OMIE_BUSINESS", code: "BUSINESS", message: "recusada", step: "SEND_SERVICE_ORDER" }), (await app.settings.get()).retry, new Date());
+    await orders.save(failed);
+    await app.useCases.acknowledgeUpdate.execute({ orderId: failed.id });
+    expect(await orderByCode(14101)).toMatchObject({ status: "ERROR", updatedAfterSync: false });
+    expect((await app.useCases.retryOrder.execute({ orderId: failed.id })).ok).toBe(true);
+    expect((os.payload.InformacoesAdicionais as Record<string, unknown>).cDadosAdicNF).toBe("AF 004001/2026");
+    expect(await orderByCode(14101)).toMatchObject({ lastError: null, updatedAfterSync: false });
   });
 
   it("a linha do tempo mostra cada etapa e as chamadas externas com request/response", async () => {

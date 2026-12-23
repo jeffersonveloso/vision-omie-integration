@@ -50,6 +50,18 @@ describe("IntegrationOrder", () => {
     expect(o.updatedAfterSync).toBe(true);
   });
 
+  it("mudança vista ao buscar o pedido, antes da coleta, também sinaliza alteração depois do envio", () => {
+    const o = order();
+    const snapshot = (updatedAt: string) => ({ updatedAt: new Date(updatedAt) }) as Parameters<typeof o.attachVisionPayload>[1];
+    o.attachVisionPayload({}, snapshot("2026-10-20T11:00:00Z"), now);
+    expect(o.updatedAfterSync).toBe(false); // ainda não enviado
+    o.document("SERVICE_ORDER")!.markSent(2, "200", null, now);
+    o.attachVisionPayload({}, snapshot("2026-10-20T11:00:00Z"), now);
+    expect(o.updatedAfterSync).toBe(false); // mesma versão
+    o.attachVisionPayload({}, snapshot("2026-10-21T09:00:00Z"), now);
+    expect(o.updatedAfterSync).toBe(true);
+  });
+
   it("sucesso do retorno não apaga erro de envio", () => {
     const o = order();
     o.document("SALES_ORDER")!.markSent(1, "100", null, now);
