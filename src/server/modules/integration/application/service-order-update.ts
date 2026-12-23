@@ -26,7 +26,10 @@ export function planServiceOrderUpdate(body: Obj, omieId: number, details: Servi
   if (details.invoiced) return { action: "SKIP", reason: "INVOICED" };
 
   const { Departamentos: departments, ...rest } = body;
-  const header: Obj = { ...(body.Cabecalho as Obj), nCodOS: omieId };
+  // A OS é identificada só pelo nCodOS: com nCodOS e cCodIntOS juntos a Omie recusa a alteração
+  // ("Informe a Tag [nCodOS] ou [cCodIntOS] na alteração!").
+  const { cCodIntOS: _integrationCode, ...mappedHeader } = body.Cabecalho as Obj;
+  const header: Obj = { ...mappedHeader, nCodOS: omieId };
   if (details.stage) header.cEtapa = details.stage;
   if (details.forecastDate) header.dDtPrevisao = details.forecastDate;
 

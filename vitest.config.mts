@@ -16,6 +16,8 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
     testTimeout: 30_000,
+    // Os testes de tests/ criam um banco PGlite e aplicam as migrações no beforeAll; em máquina lenta passa dos 10 s padrão.
+    hookTimeout: 60_000,
     coverage: {
       provider: "v8",
       // Backend (domínio, casos de uso, adaptadores) e rotas /api. As telas são cobertas pelos testes do Playwright (e2e/).

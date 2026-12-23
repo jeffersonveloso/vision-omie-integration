@@ -49,9 +49,13 @@ describe("planServiceOrderUpdate", () => {
     expect(lines.map((l) => [l.nIdItem, l.nQtde])).toEqual([[101, 159.0079], [103, 5]]);
   });
 
+  it("identifica a OS só pelo nCodOS: a Omie recusa nCodOS e cCodIntOS juntos", () => {
+    expect(payloadOf(body(A), details()).Cabecalho).not.toHaveProperty("cCodIntOS");
+  });
+
   it("mantém a etapa e a previsão da OS no Omie e leva os demais dados do Vision", () => {
     const payload = payloadOf(body(A, B), details());
-    expect(payload.Cabecalho).toEqual({ cCodIntOS: "VIS-15168-OS", nCodCli: 10605890773, nCodOS: 999, cEtapa: "20", dDtPrevisao: "22/12/2026", cCodParc: "T54" });
+    expect(payload.Cabecalho).toEqual({ nCodCli: 10605890773, nCodOS: 999, cEtapa: "20", dDtPrevisao: "22/12/2026", cCodParc: "T54" });
     expect(payload.InformacoesAdicionais).toEqual({ cDadosAdicNF: "Autorização Nº 003968/2026" });
   });
 

@@ -170,6 +170,8 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
       }
       case "AlterarOS": {
         const header = p.Cabecalho as Obj | undefined;
+        // Igual à Omie real: exige uma das duas tags e recusa as duas juntas.
+        if (Boolean(header?.nCodOS) === Boolean(header?.cCodIntOS)) return [500, fault("Informe a Tag [nCodOS] ou [cCodIntOS] na alteração!", "SOAP-ENV:Client-224")];
         const doc = app.documents.find((d) => d.kind === "OS" && d.id === Number(header?.nCodOS));
         if (!doc) return [500, fault(`Ordem de Serviço não cadastrada para o Código [${header?.nCodOS}] !`, "SOAP-ENV:Client-103")];
         if (doc.state === "AUTHORIZED") return [500, fault("Ordem de Serviço faturada não pode ser alterada.", "SOAP-ENV:Client-104")];
