@@ -111,7 +111,7 @@ export class ReconcileOrder {
       log.step("CHECK_FISCAL");
       const fiscal = doc.kind === "SALES_ORDER" ? await gateway.getSalesOrderFiscal(doc.omieId!) : await gateway.getServiceOrderFiscal(doc.omieId!);
       const previous = doc.status;
-      if (doc.applyFiscal(fiscal, clock.now())) log.info(this.describeFiscal(label, previous, fiscal));
+      if (doc.applyFiscal(fiscal, clock.now())) log.info(this.describeFiscal(label, previous, fiscal, doc.hadInvoice()));
 
       // Títulos (gerados no faturamento)
       if (financial && (doc.status === "AUTHORIZED" || doc.status === "CANCELLED")) {
@@ -276,7 +276,7 @@ export class ReconcileOrder {
    */
   private isSettled(doc: OmieDocument, financial: boolean): boolean {
     if (doc.hasPendingReturns()) return false;
-    if (doc.status === "CANCELLED") return Boolean(doc.fiscalReturn.cancellation);
+    if (doc.status === "CANCELLED") return Boolean(doc.fiscalReturn.cancellation) || !doc.hadInvoice();
     if (doc.status === "AUTHORIZED" && doc.fiscalReturn.authorization && !financial) return true;
     if (doc.status === "AUTHORIZED" && doc.fiscalReturn.authorization && doc.titles.length > 0) {
       return doc.titles.every((t) => (t.openAmount ?? t.amount) <= 0.005 && t.payments.every((p) => p.returnedAt || p.cancelledAt));
@@ -284,14 +284,14 @@ export class ReconcileOrder {
     return false;
   }
 
-  private describeFiscal(label: string, previous: string, fiscal: FiscalSnapshot): string {
+  private describeFiscal(label: string, previous: string, fiscal: FiscalSnapshot, hadInvoice: boolean): string {
     switch (fiscal.state) {
       case "AUTHORIZED":
         return `${label}: nota ${fiscal.invoiceNumber ?? ""} autorizada${fiscal.accessKey ? ` (chave ${fiscal.accessKey})` : ""}.`;
       case "REJECTED":
         return `${label}: nota rejeitada — ${fiscal.rejectionCode ? `${fiscal.rejectionCode} ` : ""}${fiscal.rejectionMessage ?? "sem descrição"}.`;
       case "CANCELLED":
-        return `${label}: documento cancelado no Omie.`;
+        return hadInvoice ? `${label}: documento cancelado no Omie.` : `${label}: documento cancelado no Omie antes de faturar. Sem nota emitida, nada é informado ao Vision.`;
       default:
         return `${label}: aguardando faturamento (situação anterior: ${previous}).`;
     }

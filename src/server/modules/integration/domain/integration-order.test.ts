@@ -87,6 +87,27 @@ describe("IntegrationOrder", () => {
     expect(o.status).toBe("COMPLETED");
   });
 
+  it("documento cancelado antes de faturar não gera cancelamento de nota e encerra o pedido", () => {
+    const o = order();
+    const semNota: FiscalSnapshot = { ...authorized("1"), state: "CANCELLED", invoiceNumber: null, accessKey: null, protocol: null, authorizedAt: null, xml: null, cancelledAt: "2026-12-23T12:20:00" };
+    for (const [i, doc] of [o.document("SALES_ORDER")!, o.document("SERVICE_ORDER")!].entries()) {
+      doc.markSent(i + 1, "100", null, now);
+      doc.applyFiscal(semNota, now);
+      expect(doc.pendingFiscalReturns()).toEqual([]);
+    }
+    o.recordSuccess("RETURN", now);
+    expect(o.status).toBe("CANCELLED");
+  });
+
+  it("nota emitida e depois cancelada é informada, mesmo se a Omie deixar de devolver os dados dela", () => {
+    const os = order().document("SERVICE_ORDER")!;
+    os.markSent(2, "200", null, now);
+    os.applyFiscal(authorized("55"), now);
+    for (const p of os.pendingFiscalReturns()) os.markFiscalReturned(p.kind, p.signature, now);
+    os.applyFiscal({ ...authorized("55"), state: "CANCELLED", invoiceNumber: null, accessKey: null }, now);
+    expect(os.pendingFiscalReturns().map((p) => p.kind)).toEqual(["cancellation"]);
+  });
+
   it("rejeição é retornada uma única vez por motivo", () => {
     const o = order();
     const pv = o.document("SALES_ORDER")!;

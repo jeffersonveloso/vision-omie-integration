@@ -197,7 +197,7 @@ export async function startOmieSimulator(port = 0): Promise<OmieSimulator> {
         if (!doc) return [500, fault(`Ordem de Serviço não cadastrada para o Código de Integração [${p.cCodIntOS ?? p.nCodOS}] !`, "SOAP-ENV:Client-103")];
         if (p.nCodOS) advance(app, doc);
         const rps = doc.state === "AUTHORIZED" ? [{ nLote: 1, cStatusLote: "100", cProtocolo: `PROT${doc.id}`, nRps: String(doc.id), cStatusRps: "100", nNfse: doc.invoiceNumber, cCodVerif: `VER${doc.id}`, cUrlPdfDest: `https://simulador.omie/nfse/${doc.id}.pdf`, xml_distr: `<CompNfse><Nfse><Numero>${doc.invoiceNumber}</Numero></Nfse></CompNfse>`, mensagens: [] }] : [];
-        return [200, { nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number, cEtapa: doc.state === "PENDING" ? "50" : "60", cCancelada: "N", cFaturada: doc.state === "AUTHORIZED" ? "S" : "N", dDtFat: doc.state === "AUTHORIZED" ? today() : "", cHrFat: "11:00:00", ListaRpsNfse: rps }];
+        return [200, { nCodOS: doc.id, cCodIntOS: doc.integrationCode, cNumOS: doc.number, cEtapa: doc.state === "PENDING" ? "50" : "60", cCancelada: doc.state === "CANCELLED" ? "S" : "N", cFaturada: doc.state === "AUTHORIZED" ? "S" : "N", dDtFat: doc.state === "AUTHORIZED" ? today() : "", cHrFat: "11:00:00", ListaRpsNfse: rps }];
       }
       // Parâmetros da NFS-e da empresa: a série (cSerie) não vem na consulta da nota, só aqui.
       // Como na Omie real, a chamada sem nenhuma tag é recusada.

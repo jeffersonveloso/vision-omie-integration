@@ -228,6 +228,15 @@ describe("Fluxo de integração Vision ↔ Omie", () => {
     expect((await orderByCode(14103)).status).toBe("SENT");
   });
 
+  it("pedido cancelado no Omie antes de faturar encerra sem informar cancelamento de nota ao Vision", async () => {
+    omie.apps.get(COMPANIES.matriz.appKey)!.documents.find((d) => d.integrationCode === "VIS-14103")!.state = "CANCELLED";
+    await app.useCases.reconcileJob.execute({ trigger: "MANUAL" });
+    const order = await orderByCode(14103);
+    expect(order.status).toBe("CANCELLED");
+    expect(vision.returns.filter((r) => r.body.codigoPedido === 14103)).toEqual([]);
+    expect((await app.queries.logs({ orderId: order.id })).some((l) => l.message.includes("cancelado no Omie antes de faturar"))).toBe(true);
+  });
+
   it("pedido sem financeiro com quantidade arredondada: recalcula, escolhe a condição e conclui", async () => {
     const settings = await app.settings.get();
     await app.settings.update({ ...settings, documents: { ...settings.documents, lineTotalMismatch: "ADJUST_QUANTITY" } });
@@ -288,7 +297,7 @@ describe("Fluxo de integração Vision ↔ Omie", () => {
 
   it("lista concluídos sem erro e conta por status", async () => {
     const completed = await app.queries.list({ status: ["COMPLETED"], page: 1, pageSize: 50 });
-    expect(completed.items.map((i) => i.visionOrderCode).sort()).toEqual([14100, 14101, 14102, 14103, 14106, 14107]);
+    expect(completed.items.map((i) => i.visionOrderCode).sort()).toEqual([14100, 14101, 14102, 14106, 14107]);
     expect(completed.counts.ERROR).toBe(1);
     const stats = await app.queries.stats();
     expect(stats.totals.all).toBe(8);

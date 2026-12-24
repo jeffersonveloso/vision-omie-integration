@@ -86,7 +86,9 @@ export function DocumentsPanel({ order }: { order: OrderDetail }) {
                 ) : null}
               </dl>
 
-              {doc.status !== "PENDING" && doc.status !== "SENT" ? (
+              {doc.status === "CANCELLED" && !doc.fiscalReturn.cancellation && !(f?.accessKey || f?.invoiceNumber || f?.verificationCode || doc.fiscalReturn.authorization) ? (
+                <p className="text-muted-foreground">Cancelado antes de faturar: sem nota, nada é informado ao Vision.</p>
+              ) : doc.status !== "PENDING" && doc.status !== "SENT" ? (
                 <div>
                   <p className="mb-1 font-semibold">Informado ao Vision</p>
                   <ul className="grid gap-1">

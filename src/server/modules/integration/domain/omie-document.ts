@@ -169,6 +169,12 @@ export class OmieDocument {
     return previous !== status;
   }
 
+  /** Existiu nota: a Omie informa os dados dela ou a autorização já foi devolvida ao Vision. */
+  hadInvoice(): boolean {
+    const f = this.props.fiscal;
+    return Boolean(f?.accessKey ?? f?.invoiceNumber ?? f?.verificationCode ?? this.props.fiscalReturn.authorization);
+  }
+
   /** Retornos fiscais ainda não enviados ao Vision, na ordem correta (autorização antes de cancelamento). */
   pendingFiscalReturns(): Array<{ kind: FiscalReturnKind; signature: string }> {
     const f = this.props.fiscal;
@@ -183,7 +189,8 @@ export class OmieDocument {
       const signature = `${f.rejectionCode ?? ""}|${f.rejectionMessage ?? ""}`;
       if (r.rejection?.signature !== signature) pending.push({ kind: "rejection", signature });
     }
-    if (this.props.status === "CANCELLED") {
+    // Documento cancelado antes de faturar não tem nota a cancelar no Vision.
+    if (this.props.status === "CANCELLED" && this.hadInvoice()) {
       const signature = f.cancelledAt ?? authSignature ?? "cancelada";
       if (!r.cancellation) pending.push({ kind: "cancellation", signature });
     }
